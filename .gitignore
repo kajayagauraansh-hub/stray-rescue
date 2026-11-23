@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Secrets — never commit these
+.env
+
+# Uploaded photos (local dev)
+uploads/
+
+# macOS
+.DS_Store
