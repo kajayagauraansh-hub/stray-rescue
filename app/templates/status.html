@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Report status · Stray Rescue{% endblock %}
+
+{% block content %}
+{% if is_new %}
+<div class="success" role="status">
+  <h1>Thank you, your report was sent</h1>
+  <p><strong>Save this page's link</strong> (bookmark it or copy it). It is the only way to
+    check on your report, and anyone with the link can see this status page.</p>
+  <p class="link-box"><code id="status-url">{{ status_url }}</code></p>
+</div>
+{% else %}
+<h1>Report status</h1>
+{% endif %}
+
+<section class="status-card">
+  <p class="status status-{{ report.status }}">{{ status_text }}</p>
+  <dl>
+    <dt>Animal</dt><dd>{{ animal_label }}</dd>
+    <dt>Condition</dt><dd>{{ condition_label }}</dd>
+    {% if report.area_label %}<dt>Landmark</dt><dd>{{ report.area_label }}</dd>{% endif %}
+    <dt>Reported</dt><dd>{{ reported_at }}</dd>
+  </dl>
+</section>
+
+<p class="hint">Refresh this page to see updates.</p>
+{% endblock %}

@@ -1,0 +1,17 @@
+# Web framework and server
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+jinja2==3.1.6
+python-multipart==0.0.34   # lets FastAPI read form posts and file uploads
+
+# Database
+SQLAlchemy==2.1.9
+psycopg[binary]==3.3.9     # Postgres driver
+
+# Photos and settings
+pillow==13.0.0
+pydantic-settings==2.16.3
+
+# Testing
+pytest==9.2.0
+httpx==0.28.1

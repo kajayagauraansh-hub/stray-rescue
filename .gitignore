@@ -12,3 +12,6 @@ uploads/
 
 # macOS
 .DS_Store
+
+# Local editor/tool settings
+.claude/

@@ -1,0 +1,97 @@
+"""End-to-end tests of the reporting flow against the real database (rolled back)."""
+
+from sqlalchemy import text
+
+from tests.conftest import make_jpeg
+
+FORM = {
+    "animal_type": "dog",
+    "condition": "injured",
+    "description": "Brown dog limping, wound on back leg",
+    "latitude": "12.971600",
+    "longitude": "77.594600",
+    "location_accuracy_m": "12",
+    "landmark": "Behind the bus stop",
+    "phone": "98765 43210",
+    "flags": ["bleeding", "cant_walk"],
+}
+
+
+def submit(client, form=FORM, photo=True):
+    files = {"photo": ("dog.jpg", make_jpeg(), "image/jpeg")} if photo else {}
+    return client.post("/report", data=form, files=files, follow_redirects=False)
+
+
+def count_reports(db_conn) -> int:
+    return db_conn.execute(text("select count(*) from reports")).scalar_one()
+
+
+def test_valid_report_is_saved_and_trackable(client, db_conn):
+    before = count_reports(db_conn)
+    resp = submit(client)
+
+    assert resp.status_code == 303
+    status_path = resp.headers["location"].split("?")[0]
+    assert status_path.startswith("/status/")
+    assert count_reports(db_conn) == before + 1
+
+    row = db_conn.execute(text("""
+        select r.id, r.animal_type, r.condition, r.flags, r.reporter_phone, r.photo_path,
+               r.status, r.area_label,
+               extensions.st_y(r.location::extensions.geometry) as lat,
+               extensions.st_x(r.location::extensions.geometry) as lng
+        from reports r order by created_at desc limit 1
+    """)).one()
+    assert row.condition == "injured"
+    assert row.flags["bleeding"] is True and row.flags["hit_by_vehicle"] is False
+    assert row.reporter_phone == "+919876543210"
+    assert row.status == "new"
+    assert abs(row.lat - 12.9716) < 1e-6 and abs(row.lng - 77.5946) < 1e-6
+    assert (client.upload_dir / row.photo_path).exists()
+
+    # An event was logged, and it does not contain the phone number.
+    event = db_conn.execute(
+        text("select event_type, data from events where report_id = :id"), {"id": row.id}
+    ).one()
+    assert event.event_type == "report_created"
+    assert "9876543210" not in str(event.data)
+
+    # The status page works and doesn't reveal the phone number.
+    page = client.get(status_path)
+    assert page.status_code == 200
+    assert "Received" in page.text
+    assert "9876543210" not in page.text
+
+
+def test_report_without_photo_is_rejected(client, db_conn):
+    before = count_reports(db_conn)
+    resp = submit(client, photo=False)
+    assert resp.status_code == 422
+    assert "Please add a photo" in resp.text
+    assert count_reports(db_conn) == before
+
+
+def test_report_without_location_is_rejected(client, db_conn):
+    resp = submit(client, form={**FORM, "latitude": "", "longitude": ""})
+    assert resp.status_code == 422
+    assert "location on the map" in resp.text
+
+
+def test_honeypot_blocks_bots(client, db_conn):
+    before = count_reports(db_conn)
+    resp = submit(client, form={**FORM, "website": "http://spam.example"})
+    assert resp.status_code == 400
+    assert count_reports(db_conn) == before
+
+
+def test_rate_limit_per_ip(client, db_conn):
+    # The test settings allow 3 reports per hour from one IP.
+    for _ in range(3):
+        assert submit(client, form={**FORM, "phone": ""}).status_code == 303
+    resp = submit(client, form={**FORM, "phone": ""})
+    assert resp.status_code == 429
+    assert "several reports recently" in resp.text
+
+
+def test_unknown_status_link_shows_not_found(client):
+    assert client.get("/status/not-a-real-token").status_code == 404
