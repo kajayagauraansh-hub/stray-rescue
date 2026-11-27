@@ -42,7 +42,7 @@ whether they have room.
 
 | For | They can |
 |---|---|
-| **The public** (no account) | Report an animal: photo (from the gallery or the camera), map pin, animal type, condition, quick yes/no questions, short description in any language, and a phone number. Then follow the report on a private status page. Every page can be read in 12 Indian languages. |
+| **The public** (no account) | Report an animal: photo (from the gallery or the camera), map pin, animal type, condition, quick yes/no questions, short description in any language, and a phone number checked with a texted code. Then follow the report on a private status page. Every page can be read in 12 Indian languages. |
 | **Shelters and rescuers** | Apply to join, and once approved: get email alerts, see nearby cases sorted by urgency with the reasons, **accept** / **decline** / **flag as fake**, call or WhatsApp the reporter after accepting, mark cases handled, and update free spaces with two taps. |
 | **Admins** | Approve, reject, suspend or reinstate shelters, and pick up reports that no shelter could take. |
 
@@ -83,7 +83,7 @@ Some details that matter:
   from escalating the same report twice.
 - **Emails use an outbox.** Alerts are saved as `queued` in the same transaction as the report,
   then sent by the background job, so no email is sent for something that wasn't saved. Until
-  you configure SMTP, emails are printed in the server log.
+  you configure SMTP, emails are printed in the server log. See [Email alerts](#email-alerts).
 - **One stray "fake" click can't bury a real case.** A report is only closed as false once two
   different shelters flag it. One flag just hides it from the shelter that flagged it.
 
@@ -127,9 +127,15 @@ Simple, readable rules, no machine learning. All in [`app/triage.py`](app/triage
   the event log, score history and capacity history, never edit or delete them. Supabase's
   public web API can't read any table (row-level security).
 - **Anti-spam:** a photo is required; there are rate limits per IP and per phone, a hidden
-  honeypot field for bots, a required phone number, and the two-shelter fake-report rule.
-  The phone number is **not verified** (no SMS code yet), so it raises the effort of faking a
-  report rather than proving who sent it.
+  honeypot field for bots, and the two-shelter fake-report rule.
+- **Phone check (one-time code):** the reporter taps "Send code" and must type the 6-digit code
+  texted to their number before the report is accepted
+  ([`app/phone_check.py`](app/phone_check.py)). A code works for 10 minutes and dies after 5
+  wrong guesses; a checked number can report again for 30 minutes without a new code. At most
+  3 codes per number and 10 per IP address per hour. Only hashes of the number and the code are
+  stored. **For now SMS runs in test mode:** the code is printed in the server log instead of
+  texted. To send real texts, add a provider in [`app/sms.py`](app/sms.py) (one function) and set
+  `SMS_PROVIDER`; in India this needs a paid SMS provider and TRAI DLT registration.
 - **Translation is opt-in.** Nothing loads from Google until someone picks a language. After
   that, the page's text is sent to Google Translate to be translated. Phone numbers, emails,
   shelter names and private links are marked `notranslate` and are never sent for translation.
@@ -145,6 +151,13 @@ find theirs). It uses Google's free website translator ([`app/static/translate.j
   loaded at all, so leftover Google cookies (which Safari can keep) can't keep a page translated.
 - Reporters can **write their description in any language**. Shelters can switch their dashboard
   to their own language to read it.
+- **Key lines are hand-written, not machine-translated** (Hindi so far): the ABC Rules notice, the
+  animal, condition and "tick any that apply" options (these decide the urgency score, so a wrong
+  translation would mean a wrong score), and the phone privacy note. They live in
+  [`app/static/phrases.js`](app/static/phrases.js); lines marked `data-i18n="..."` in the templates
+  use them, and Google is told to leave them alone. A test fails if a marked line has no Hindi.
+  **They still need checking by a native speaker before launch.** Other languages can be added
+  to the same file.
 - A note in the footer says the translation is automatic and the English version is the official one.
 - Limits: machine translation can be wrong, especially for legal text. Text inside form boxes
   (placeholders) isn't translated. Google stopped officially offering this widget to new
@@ -153,7 +166,9 @@ find theirs). It uses Google's free website translator ([`app/static/translate.j
 ## Legal and ethical notes
 
 > ⚠️ **This is not legal advice. Get a review by a qualified lawyer in India before any public
-> launch.** The points below are what that review should cover, not conclusions.
+> launch.** The points below are what that review should cover, not conclusions. A ready brief
+> for the lawyer, with the data the app holds and the exact questions, is in
+> [docs/LEGAL_REVIEW.md](docs/LEGAL_REVIEW.md).
 
 - **Animal Birth Control (ABC) Rules, 2023.** Healthy community dogs are normally sterilised,
   vaccinated and returned to their own area, not removed. The app is built to prioritise
@@ -188,7 +203,7 @@ find theirs). It uses Google's free website translator ([`app/static/translate.j
 | Auth | Argon2 (`argon2-cffi`), signed session cookie (`itsdangerous`) |
 | Photos | Pillow (resize, strip metadata) |
 | Translation | Google's website translator, loaded only when someone picks a language |
-| Tests | pytest, 81 tests, against the real database inside rolled-back transactions |
+| Tests | pytest, 88 tests, against the real database inside rolled-back transactions |
 
 No JavaScript build step. The map library only downloads when you scroll near the form.
 
@@ -216,7 +231,10 @@ Open http://localhost:8000.
 1. In a private browser window, apply as a shelter at `/shelters/join`. Pin it near where you'll report.
 2. In a normal window, log in at `/login` as admin and approve it at `/admin`.
 3. Report an animal on the home page within 5 km of the shelter.
-4. Watch the server terminal: the alert email is printed there within about 10 seconds.
+   Tap **Send code** next to the phone number; in test mode the code is printed in the server
+   terminal (look for `SMS (test mode`).
+4. Watch the server terminal: the alert email is printed there within about 10 seconds (or
+   arrives by email, if you set up [Email alerts](#email-alerts)).
 5. Log in as the shelter, accept the report, then mark it handled.
 6. Open the reporter's status link to see the rescuer and outcome.
 
@@ -233,8 +251,38 @@ Open http://localhost:8000.
 
    Both values are in Supabase under **Connect → Session pooler**. The password stays on your
    computer; Supabase only receives a one-way verifier.
-4. Run `003_app_role.sql`, `004_triage_scores.sql` and `005_notifications.sql`.
+4. Run `003_app_role.sql`, `004_triage_scores.sql`, `005_notifications.sql` and `006_phone_codes.sql`.
 5. Check it works: `.venv/bin/python -m pytest` should pass.
+
+## Email alerts
+
+Until email is set up, alerts are only printed in the server terminal. To send real emails
+from a Gmail account (free, about 500 emails a day, fine for a demo or pilot):
+
+1. Turn on **2-Step Verification** for the Gmail account (Google Account → Security).
+2. Make an **app password** at <https://myaccount.google.com/apppasswords> (name it "Stray
+   Rescue"). Google shows a 16-letter password once. This is not your normal Gmail password,
+   and it can be deleted any time from the same page.
+3. Put these in `.env` (never commit this file):
+
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_USER=yourname@gmail.com
+   SMTP_PASSWORD=the16letterapppassword
+   EMAIL_FROM=Stray Rescue <yourname@gmail.com>
+   ```
+
+4. Restart the server, then send yourself a test:
+
+   ```bash
+   .venv/bin/python -m app.notify yourname@gmail.com
+   ```
+
+   It prints `Sent.` and the email arrives (check Spam the first time). Every alert's result
+   is saved in the `notifications` table as `sent`, `logged` or `failed`.
+
+For a public launch, use a proper email service with your own domain (e.g. Brevo, Amazon SES or
+Resend); only the four settings above change.
 
 ## Configuration
 
@@ -252,6 +300,9 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 | `FALSE_REPORT_THRESHOLD` | `2` | Shelters needed to close a report as fake |
 | `MAX_REPORTS_PER_IP_PER_HOUR` | `5` | Anti-spam limit per IP address |
 | `MAX_REPORTS_PER_PHONE_PER_DAY` | `5` | Anti-spam limit per phone number |
+| `PHONE_VERIFICATION` | `true` | Require the texted code on reports |
+| `SMS_PROVIDER` | `log` | `log` = print codes in the server log (test mode) |
+| `MAX_CODES_PER_PHONE_PER_HOUR`, `MAX_CODES_PER_IP_PER_HOUR` | `3`, `10` | Limits on sending codes |
 
 ## Tests
 
@@ -259,9 +310,9 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 .venv/bin/python -m pytest
 ```
 
-- **81 tests:** triage rules with worked examples, form validation, photo cleaning, logins and
-  CSRF, shelter signup and approval, capacity, who-sees-what, alerting and ranking,
-  escalation timing, accept races, fake-report rule, and email contents.
+- **88 tests:** triage rules with worked examples, form validation, photo cleaning, phone codes,
+  logins and CSRF, shelter signup and approval, capacity, who-sees-what, alerting and ranking,
+  escalation timing, accept races, fake-report rule, email contents, and hand-written translations.
 - **Database tests use the real database but leave nothing behind:** each one runs inside a
   transaction that is rolled back. They place their test shelters and reports in the Bay of
   Bengal, so real data never affects the results.
@@ -280,7 +331,9 @@ app/
   dispatch.py        ★ who to alert, ranking, escalation
   responses.py       accept / decline / fake / handled
   incoming.py        what each shelter may see
-  notify.py          alert emails (outbox)
+  notify.py          alert emails (outbox); python -m app.notify sends a test email
+  phone_check.py     one-time codes for reporters' phone numbers
+  sms.py             sending texts (test mode for now; add a real provider here)
   jobs.py            background job loop
   auth.py            passwords, sessions, CSRF
   accounts.py        login / logout
@@ -294,6 +347,7 @@ migrations/          SQL, applied in number order
 scripts/             one-off setup helpers
 tests/               pytest suite
 docs/ARCHITECTURE.md design decisions and database schema
+docs/LEGAL_REVIEW.md brief for the legal review
 ```
 
 ## Data for a future model
@@ -316,19 +370,22 @@ before they are used for training.
 
 ## Before any public launch
 
-- [ ] **Legal review** (see [Legal and ethical notes](#legal-and-ethical-notes)), plus a privacy
-      notice and consent text on the report form
+- [ ] **Legal review**, using the brief in [docs/LEGAL_REVIEW.md](docs/LEGAL_REVIEW.md), plus a
+      privacy notice and consent text on the report form
 - [ ] HTTPS hosting, with `COOKIE_SECURE=true`
-- [ ] A real email provider, and checks that alerts actually arrive
+- [x] Real email sending (Gmail, see [Email alerts](#email-alerts))
+- [ ] An email service with our own domain, and checks that alerts actually arrive
 - [ ] Photos stored in object storage (e.g. Supabase Storage) instead of the server's disk
 - [ ] Data retention: delete or anonymise phone numbers and photos after a set time
 - [ ] Database backups, error monitoring, and an alert if the background job stops
 - [ ] Admin tools to close or reassign stuck reports (today admins can see them, not act on them)
 - [ ] A clear "not an emergency service" message with local helpline numbers
-- [ ] Human-checked translations of the key texts (especially the ABC Rules notice and the
-      privacy notice), instead of relying only on machine translation, plus an accessibility review
-- [ ] Phone verification by SMS code (OTP), if fake reports are still a problem. In India, SMS
-      needs DLT registration and costs money per message
+- [x] Hand-written Hindi for the key texts (ABC Rules notice, triage options, privacy note)
+- [ ] A native speaker checks the Hindi, more languages are added the same way, and an
+      accessibility review
+- [x] Phone verification by one-time code (built, in test mode)
+- [ ] A real SMS provider for the codes. In India this needs DLT registration and costs money
+      per message
 - [ ] A small pilot with a few real shelters before opening to the public
 
 ## Ideas for later

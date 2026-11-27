@@ -78,11 +78,43 @@
     cameraInput.value = "";        // the camera input itself is never sent
   });
 
+  // ---------- Phone code: ask the server to text one ----------
+  const sendCodeBtn = document.getElementById("send-code-btn");
+  const codeStatus = document.getElementById("code-status");
+  const codeInput = document.getElementById("phone_code");
+  let phoneVerified = false;
+  if (sendCodeBtn) {
+    sendCodeBtn.addEventListener("click", async function () {
+      sendCodeBtn.disabled = true;
+      codeStatus.textContent = "Sending…";
+      try {
+        const body = new FormData();
+        body.append("phone", document.getElementById("phone").value);
+        const resp = await fetch("/phone/code", { method: "POST", body: body });
+        const result = await resp.json();
+        codeStatus.textContent = result.message;
+        phoneVerified = Boolean(result.ok && result.verified);
+        if (result.ok && !result.verified) codeInput.focus();
+      } catch (e) {
+        codeStatus.textContent = "Couldn't send the code. Please check your connection and try again.";
+      }
+      // Wait a bit before allowing another code, so people don't tap it many times.
+      setTimeout(function () { sendCodeBtn.disabled = false; sendCodeBtn.textContent = "Send again"; }, 30000);
+    });
+  }
+
   // ---------- Don't submit without a pin ----------
   document.getElementById("report-form").addEventListener("submit", function (e) {
     if (!picker.hasPin()) {
       e.preventDefault();
       picker.demandPin("Please set the animal's location: tap the map or use your location.");
+      return;
+    }
+    // Catch a missing code here, so the photo doesn't have to be chosen again.
+    if (codeInput && !phoneVerified && !/^\d{6}$/.test(codeInput.value.trim())) {
+      e.preventDefault();
+      codeStatus.textContent = 'Please tap "Send code" and type the 6-digit code from the text message.';
+      codeInput.scrollIntoView({ block: "center" });
       return;
     }
     submitBtn.disabled = true;

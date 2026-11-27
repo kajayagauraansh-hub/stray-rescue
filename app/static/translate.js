@@ -8,6 +8,7 @@
 // are hard to remove, so it is never trusted to mean "English". If the note says
 // English, Google isn't loaded, so the page can't stay translated.
 // Anything marked class="notranslate" (phone numbers, emails, names) is left as is.
+// Key lines use our own hand-written translations from phrases.js where we have them.
 
 (function () {
   "use strict";
@@ -134,9 +135,23 @@
     });
   });
 
+  // Put in our own hand-written text for key lines (phrases.js), and keep Google off them.
+  function useOwnPhrases(lang) {
+    const phrases = (window.SR_PHRASES || {})[lang];
+    if (!phrases) return;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const phrase = phrases[el.dataset.i18n];
+      if (!phrase) return;
+      el.innerHTML = phrase;
+      el.lang = lang;
+      el.classList.add("notranslate");
+    });
+  }
+
   if (current === "en") {
     clearGoogleCookies();               // tidy up any copies Google left behind
   } else {
+    useOwnPhrases(current);
     setGoogleCookie(current);
     loadTranslator(current);
   }

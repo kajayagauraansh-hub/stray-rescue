@@ -66,7 +66,9 @@ def db_conn():
 @pytest.fixture
 def client(db_conn, tmp_path):
     """A test browser that talks to the app, using the rolled-back connection."""
-    test_settings = Settings(upload_dir=tmp_path, max_reports_per_ip_per_hour=3)
+    # Phone codes are tested on their own (test_phone_check.py), so other tests skip them.
+    test_settings = Settings(upload_dir=tmp_path, max_reports_per_ip_per_hour=3,
+                             phone_verification=False)
     app.dependency_overrides[get_conn] = lambda: db_conn
     app.dependency_overrides[get_settings] = lambda: test_settings
     with TestClient(app) as c:

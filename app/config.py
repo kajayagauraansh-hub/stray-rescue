@@ -28,6 +28,13 @@ class Settings(BaseSettings):
     max_login_attempts_per_ip_per_hour: int = 20
     max_shelter_signups_per_ip_per_day: int = 3
 
+    # Phone check: reporters must type a code sent to their number before a report
+    # is accepted. SMS_PROVIDER "log" prints the code in the server log (test mode).
+    phone_verification: bool = True
+    sms_provider: str = "log"
+    max_codes_per_phone_per_hour: int = 3
+    max_codes_per_ip_per_hour: int = 10
+
     # Escalation: search radii tried in order, and how long to wait for someone
     # to accept before widening. After the last radius, an admin is alerted.
     escalation_radii_km: list[float] = [5, 10, 25]

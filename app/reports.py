@@ -12,6 +12,7 @@ from sqlalchemy import Connection, text
 from app.config import Settings, get_settings
 from app.db import get_conn
 from app.dispatch import dispatch
+from app.phone_check import check_code
 from app.responses import OUTCOMES
 from app.photos import MAX_UPLOAD_BYTES, PhotoError, clean_photo, save_photo
 from app.rate_limit import count_hit
@@ -74,7 +75,8 @@ def tracker_steps(status: str) -> list[tuple[str, str]]:
     return steps
 
 
-def render_form(request: Request, values: dict, errors: list[str], status_code: int = 200):
+def render_form(request: Request, settings: Settings, values: dict, errors: list[str],
+                status_code: int = 200):
     return templates.TemplateResponse(
         request,
         "home.html",
@@ -84,14 +86,15 @@ def render_form(request: Request, values: dict, errors: list[str], status_code: 
             "flags": FLAGS,
             "values": values,
             "errors": errors,
+            "phone_verification": settings.phone_verification,
         },
         status_code=status_code,
     )
 
 
 @router.get("/", response_class=HTMLResponse)
-def report_form(request: Request):
-    return render_form(request, values={"flags": []}, errors=[])
+def report_form(request: Request, settings: Settings = Depends(get_settings)):
+    return render_form(request, settings, values={"flags": []}, errors=[])
 
 
 @router.post("/report", response_class=HTMLResponse)
@@ -106,6 +109,7 @@ async def submit_report(
     location_accuracy_m: str = Form(default=""),
     landmark: str = Form(default=""),
     phone: str = Form(default=""),
+    phone_code: str = Form(default=""),
     flags: list[str] = Form(default=[]),
     website: str = Form(default=""),  # hidden "honeypot": people never fill it, bots often do
     conn: Connection = Depends(get_conn),
@@ -116,22 +120,28 @@ async def submit_report(
         "animal_type": animal_type, "condition": condition, "description": description,
         "latitude": latitude, "longitude": longitude,
         "location_accuracy_m": location_accuracy_m, "landmark": landmark, "phone": phone,
-        "flags": flags,
+        "phone_code": phone_code, "flags": flags,
     }
 
     if website:
-        return render_form(request, values, ["Sorry, we could not accept this report."], 400)
+        return render_form(request, settings, values, ["Sorry, we could not accept this report."], 400)
 
     # 1. Check the text fields.
     errors: list[str] = []
     report: ReportIn | None = None
     try:
         report = ReportIn(
-            **{k: v for k, v in values.items() if k != "flags"},
+            **{k: v for k, v in values.items() if k not in ("flags", "phone_code")},
             flags={name: name in flags for name in FLAGS},
         )
     except ValidationError as exc:
         errors.extend(friendly_errors(exc))
+
+    # 1b. Check the code texted to the phone, to make sure the number is real and theirs.
+    # A wrong guess is still counted (returning normally commits it).
+    if report is not None and settings.phone_verification and not check_code(conn, report.phone, phone_code):
+        errors.append("The phone code is missing or not right. Tap \"Send code\", then type the "
+                      "6-digit code from the text message.")
 
     # 2. Check and clean the photo (a photo is required, to discourage fake reports).
     jpeg: bytes | None = None
@@ -142,7 +152,7 @@ async def submit_report(
         errors.append(str(exc))
 
     if errors:
-        return render_form(request, values, errors, 422)
+        return render_form(request, settings, values, errors, 422)
 
     # 3. Rate limits, per (hashed) IP address and per (hashed) phone number.
     ip_hash = private_hash("ip:" + (request.client.host if request.client else "unknown"))
@@ -152,7 +162,7 @@ async def submit_report(
     if too_many:
         # Returning normally still commits the counter increase; nothing else is saved.
         return render_form(
-            request, values,
+            request, settings, values,
             ["You have sent several reports recently. Please wait a while before sending another."],
             429,
         )

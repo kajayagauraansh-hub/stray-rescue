@@ -19,6 +19,7 @@ from app.auth import LoginRequired
 from app.config import PROJECT_ROOT, get_settings
 from app.dashboard import router as dashboard_router
 from app.jobs import run_forever
+from app.phone_check import router as phone_router
 from app.reports import router as reports_router
 from app.shelters import router as shelters_router
 from app.templating import templates
@@ -55,6 +56,7 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=PROJECT_ROOT / "app" / "static"), name="static")
 
 app.include_router(reports_router)
+app.include_router(phone_router)
 app.include_router(accounts_router)
 app.include_router(shelters_router)
 app.include_router(dashboard_router)

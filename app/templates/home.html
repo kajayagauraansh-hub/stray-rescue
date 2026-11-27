@@ -124,7 +124,7 @@
   <div class="report-wrap">
     <aside class="notice glass" data-reveal>
       <span class="notice-icon" aria-hidden="true">!</span>
-      <p><strong>Please read:</strong> under India's Animal Birth Control Rules 2023, healthy
+      <p data-i18n="notice.abc"><strong>Please read:</strong> under India's Animal Birth Control Rules 2023, healthy
         community dogs are sterilised, vaccinated and returned to their own area. Please
         report only animals that are <strong>injured, sick, abandoned or vulnerable</strong>,
         not healthy, settled street dogs.</p>
@@ -190,7 +190,7 @@
           <label class="chip">
             <input type="radio" name="animal_type" value="{{ key }}" required
                    {% if values.animal_type == key %}checked{% endif %}>
-            <span>{{ label }}</span>
+            <span data-i18n="animal.{{ key }}">{{ label }}</span>
           </label>
           {% endfor %}
         </div>
@@ -201,7 +201,7 @@
           <label class="chip chip-{{ key }}">
             <input type="radio" name="condition" value="{{ key }}" required
                    {% if values.condition == key %}checked{% endif %}>
-            <span>{{ label }}</span>
+            <span data-i18n="condition.{{ key }}">{{ label }}</span>
           </label>
           {% endfor %}
         </div>
@@ -212,7 +212,7 @@
           <label class="chip chip-flag">
             <input type="checkbox" name="flags" value="{{ key }}"
                    {% if key in values.flags %}checked{% endif %}>
-            <span>{{ label }}</span>
+            <span data-i18n="flag.{{ key }}">{{ label }}</span>
           </label>
           {% endfor %}
         </div>
@@ -220,7 +220,7 @@
         <label for="description">Short description</label>
         <textarea name="description" id="description" rows="3" minlength="5" maxlength="1000" required
                   placeholder="What do you see? e.g. Brown dog limping, wound on back leg">{{ values.description }}</textarea>
-        <p class="hint">You can write in any language.</p>
+        <p class="hint" data-i18n="hint.any_language">You can write in any language.</p>
       </fieldset>
 
       <fieldset class="panel glass" data-reveal>
@@ -228,7 +228,17 @@
         <input type="tel" name="phone" id="phone" inputmode="tel" autocomplete="tel" required
                pattern="[0-9+\-\s]{10,16}" class="notranslate"
                placeholder="10-digit mobile number" value="{{ values.phone }}" aria-label="Phone number">
-        <p class="hint">We ask for a number so rescuers can call you for directions, and to keep out
+        {% if phone_verification %}
+        {# A 6-digit code is texted to the number, to check it's real and theirs. #}
+        <div class="code-row">
+          <button type="button" class="btn btn-glass btn-small" id="send-code-btn">Send code</button>
+          <input type="text" name="phone_code" id="phone_code" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="6" pattern="[0-9]{6}" class="notranslate" placeholder="6-digit code"
+                 value="{{ values.phone_code }}" aria-label="Code from the text message">
+        </div>
+        <p class="hint" id="code-status" aria-live="polite">Tap "Send code" and type the code from the text message.</p>
+        {% endif %}
+        <p class="hint" data-i18n="hint.phone_privacy">We ask for a number so rescuers can call you for directions, and to keep out
           fake reports. Only the rescuer who accepts your report will see it. It is never shown
           publicly or shared with anyone else.</p>
       </fieldset>

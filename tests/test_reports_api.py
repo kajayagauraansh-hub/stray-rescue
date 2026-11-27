@@ -4,6 +4,8 @@ import re
 
 from sqlalchemy import text
 
+from app.config import PROJECT_ROOT
+
 from tests.conftest import make_jpeg
 
 FORM = {
@@ -138,3 +140,11 @@ def test_css_and_js_links_carry_a_version(client):
     page = client.get("/").text
     links = re.findall(r'/static/[\w.-]+\.(?:css|js)(\?v=\d+)?"', page)
     assert links and all(version for version in links)
+
+
+def test_every_marked_line_has_a_hand_written_hindi_version(client):
+    """Lines marked data-i18n (legal notice, triage options...) must all be in phrases.js."""
+    keys = set(re.findall(r'data-i18n="([^"]+)"', client.get("/").text))
+    source = (PROJECT_ROOT / "app" / "static" / "phrases.js").read_text()
+    hindi = set(re.findall(r'^\s*"([a-z_.]+)":', source, re.M))
+    assert keys and keys <= hindi, f"missing Hindi for: {sorted(keys - hindi)}"

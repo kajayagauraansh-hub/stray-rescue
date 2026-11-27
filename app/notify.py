@@ -95,3 +95,26 @@ def send_queued(conn: Connection, settings: Settings, limit: int = 20) -> int:
             {"status": status, "id": row.id},
         )
     return len(rows)
+
+
+def send_test_email(to: str, settings: Settings) -> str:
+    """Send one test email, to check the SMTP settings in .env work."""
+    msg = EmailMessage()
+    msg["From"] = settings.email_from
+    msg["To"] = to
+    msg["Subject"] = "Stray Rescue test email"
+    msg.set_content("If you can read this, Stray Rescue can send alert emails.\n")
+    return send_email(msg, settings)
+
+
+if __name__ == "__main__":
+    # Usage: python -m app.notify you@example.com
+    import sys
+
+    from app.config import get_settings
+
+    logging.basicConfig(level=logging.INFO)
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python -m app.notify you@example.com")
+    result = send_test_email(sys.argv[1], get_settings())
+    print("Sent." if result == "sent" else "Not sent: SMTP_HOST is empty in .env, so it was only logged.")
