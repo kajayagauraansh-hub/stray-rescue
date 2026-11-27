@@ -66,7 +66,7 @@
         <div class="contact-box">
           {% if r.reporter_phone %}
             <p class="label">Reporter's phone</p>
-            <p class="phone">{{ r.reporter_phone }}</p>
+            <p class="phone notranslate">{{ r.reporter_phone }}</p>
             <div class="decision-buttons">
               <a class="btn btn-primary btn-small" href="tel:{{ r.reporter_phone }}">Call</a>
               <a class="btn btn-glass btn-small" target="_blank" rel="noopener"
@@ -192,5 +192,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/dashboard.js" defer></script>
+<script src="/static/dashboard.js?v={{ static_version }}" defer></script>
 {% endblock %}

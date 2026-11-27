@@ -17,6 +17,7 @@ VALID = {
     "description": "Brown dog limping near the market",
     "latitude": "12.9716",
     "longitude": "77.5946",
+    "phone": "9876543210",
 }
 
 
@@ -25,22 +26,25 @@ VALID = {
 def test_valid_report_is_accepted():
     r = ReportIn(**VALID)
     assert r.latitude == pytest.approx(12.9716)
-    assert r.phone is None
+    assert r.phone == "+919876543210"
 
 
 @pytest.mark.parametrize("raw", ["9876543210", "+91 98765 43210", "91-9876543210", "09876543210"])
 def test_phone_numbers_are_normalised(raw):
-    assert ReportIn(**VALID, phone=raw).phone == "+919876543210"
+    assert ReportIn(**{**VALID, "phone": raw}).phone == "+919876543210"
 
 
 @pytest.mark.parametrize("raw", ["12345", "5876543210", "+1 415 555 0100"])
 def test_bad_phone_numbers_are_rejected(raw):
     with pytest.raises(ValidationError):
-        ReportIn(**VALID, phone=raw)
+        ReportIn(**{**VALID, "phone": raw})
 
 
-def test_blank_phone_means_no_phone():
-    assert ReportIn(**VALID, phone="   ").phone is None
+def test_phone_is_required():
+    with pytest.raises(ValidationError):
+        ReportIn(**{**VALID, "phone": "   "})
+    with pytest.raises(ValidationError):
+        ReportIn(**{k: v for k, v in VALID.items() if k != "phone"})
 
 
 def test_location_outside_india_is_rejected():

@@ -726,7 +726,7 @@ dd { margin: 0; font-weight: 600; }
 }
 
 @media (max-width: 560px) {
-  .nav:has(.nav-links) .brand-text { display: none; }  /* only where section links need the room */
+  .nav:has(.nav-links a, .nav-who) .brand-text { display: none; }  /* only where links or a name need the room */
   .nav { padding-left: 12px; }
   .nav-links a { padding: 8px 10px; font-size: 0.85rem; }
   .card-stack { height: 380px; }
@@ -1012,3 +1012,50 @@ select {
 .contact-box { padding: 14px; border-radius: 16px; background: rgb(18 214 176 / 0.12); border: 1px solid rgb(18 214 176 / 0.4); }
 .contact-box .label { margin-top: 0; }
 .contact-box .phone { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; }
+
+/* ---------- Photo: gallery box + camera button ---------- */
+
+.photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.photo-actions .btn { cursor: pointer; }
+.photo-actions .hint { margin: 0; }
+
+/* ---------- Language picker and Google Translate ---------- */
+
+.lang-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 4px 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.1);
+  color: var(--text);
+  font-weight: 600;
+  gap: 2px;
+}
+.lang-picker svg { width: 18px; height: 18px; flex-shrink: 0; }
+.lang-select {
+  width: auto;
+  max-width: 7.5em;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-select:focus-visible { outline: 2px solid var(--gold); }
+.lang-select option { background: var(--ink-2); color: var(--text); }
+
+.translate-note { flex-basis: 100%; font-size: 0.82rem; }
+
+/* Google adds a banner bar and pushes the page down; keep our layout intact. */
+.goog-te-banner-frame, iframe.skiptranslate, #goog-gt-tt, .goog-te-balloon-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd { display: none !important; }
+body { top: 0 !important; }
+.goog-text-highlight { background: none !important; box-shadow: none !important; }
+font { background: none !important; box-shadow: none !important; }   /* wrapper tags it inserts */

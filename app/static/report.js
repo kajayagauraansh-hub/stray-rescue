@@ -14,44 +14,68 @@
     status: "locate-status", locateBtn: "locate-btn",
   });
 
-  // ---------- Photo: shrink before upload to save mobile data ----------
+  // ---------- Photo: from the gallery or the camera, shrunk to save mobile data ----------
+  // Two ways in: the big box (gallery / files / camera chooser) is the real "photo"
+  // field; the "Take a photo now" button uses a second input that opens the camera,
+  // and its picture is copied into the real field.
   const MAX_SIDE = 1600;
   const photoInput = document.getElementById("photo");
+  const cameraInput = document.getElementById("photo-camera");
   const preview = document.getElementById("photo-preview");
   const dropzone = document.getElementById("dropzone");
+  const photoStatus = document.getElementById("photo-status");
   const submitBtn = document.getElementById("submit-btn");
 
-  photoInput.addEventListener("change", async function () {
-    const file = photoInput.files[0];
-    if (!file) return;
+  async function shrink(file) {
+    // "from-image" applies the phone's rotation so the photo isn't sideways.
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    return { blob, previewUrl: canvas.toDataURL("image/jpeg", 0.6) };
+  }
 
+  function putInPhotoField(file) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    photoInput.files = dt.files;   // setting this doesn't fire "change", so no loop
+  }
+
+  async function usePhoto(file, fromCamera) {
+    if (!file) return;
     submitBtn.disabled = true;
     try {
       if (!window.createImageBitmap || !window.DataTransfer) throw new Error("unsupported");
-      // "from-image" applies the phone's rotation so the photo isn't sideways.
-      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-      const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
-      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-      if (blob && blob.size < file.size) {
-        // Swap the big original for the smaller JPEG in the form's file box.
-        const dt = new DataTransfer();
-        dt.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
-        photoInput.files = dt.files;
-      }
-      preview.src = canvas.toDataURL("image/jpeg", 0.6);
+      const { blob, previewUrl } = await shrink(file);
+      const smaller = blob && blob.size < file.size;
+      putInPhotoField(smaller ? new File([blob], "photo.jpg", { type: "image/jpeg" }) : file);
+      preview.src = previewUrl;
     } catch (err) {
-      // If shrinking fails, the original file is sent and the server resizes it.
+      // Can't shrink here: send the original (the server resizes it).
+      if (fromCamera) {
+        try {
+          putInPhotoField(file);
+        } catch (e) {
+          photoStatus.textContent = "This browser can't use the camera button. Please tap the box above instead.";
+          return;
+        }
+      }
       preview.src = URL.createObjectURL(file);
     } finally {
-      preview.hidden = false;
-      dropzone.classList.add("has-photo");
       submitBtn.disabled = false;
     }
+    preview.hidden = false;
+    dropzone.classList.add("has-photo");
+    photoStatus.textContent = "Photo added. Tap the photo to choose a different one.";
+  }
+
+  photoInput.addEventListener("change", () => usePhoto(photoInput.files[0], false));
+  cameraInput.addEventListener("change", () => {
+    usePhoto(cameraInput.files[0], true);
+    cameraInput.value = "";        // the camera input itself is never sent
   });
 
   // ---------- Don't submit without a pin ----------

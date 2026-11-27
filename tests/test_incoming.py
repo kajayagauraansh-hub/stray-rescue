@@ -54,9 +54,8 @@ def test_approved_shelter_sees_nearby_report_with_reasons(client, db_conn):
 def test_most_urgent_report_comes_first(client, db_conn):
     apply(client)
     approve(db_conn)
-    submit(client, form={**FORM, "condition": "other", "flags": [], "phone": "",
-                         "description": "Dog looks thin"})
-    submit(client, form={**FORM, "phone": ""})            # injured, bleeding, can't walk
+    submit(client, form={**FORM, "condition": "other", "flags": [], "description": "Dog looks thin"})
+    submit(client)                                        # injured, bleeding, can't walk
 
     page = client.get("/dashboard").text
     assert page.index("Dog · injured") < page.index("Dog · other")

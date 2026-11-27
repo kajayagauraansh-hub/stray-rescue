@@ -12,7 +12,7 @@
     <p><strong>Save this page's link</strong> (bookmark it or copy it). It is the only way to
       check on your report, and anyone with the link can see this status page.</p>
     <div class="link-box">
-      <code id="status-url">{{ status_url }}</code>
+      <code id="status-url" class="notranslate">{{ status_url }}</code>
       <button type="button" class="btn btn-glass btn-small" id="copy-btn">Copy</button>
     </div>
   </section>
@@ -35,7 +35,7 @@
       <dt>Animal</dt><dd>{{ animal_label }}</dd>
       <dt>Condition</dt><dd>{{ condition_label }}</dd>
       {% if report.area_label %}<dt>Landmark</dt><dd>{{ report.area_label }}</dd>{% endif %}
-      {% if report.shelter_name and report.status in ("accepted", "handled") %}<dt>Rescuer</dt><dd>{{ report.shelter_name }}</dd>{% endif %}
+      {% if report.shelter_name and report.status in ("accepted", "handled") %}<dt>Rescuer</dt><dd class="notranslate">{{ report.shelter_name }}</dd>{% endif %}
       {% if outcome_label %}<dt>Outcome</dt><dd>{{ outcome_label }}</dd>{% endif %}
       <dt>Reported</dt><dd>{{ reported_at }}</dd>
     </dl>

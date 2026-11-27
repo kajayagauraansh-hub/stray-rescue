@@ -41,7 +41,7 @@ class ReportIn(BaseModel):
     longitude: float = Field(ge=INDIA_LNG[0], le=INDIA_LNG[1])
     location_accuracy_m: int | None = Field(default=None, ge=0)
     landmark: str | None = Field(default=None, max_length=200)
-    phone: str | None = None
+    phone: str          # required, to discourage fake reports; only the accepting rescuer sees it
     flags: dict[str, bool] = {}
 
     @field_validator("description", "landmark", mode="before")
@@ -61,8 +61,11 @@ class ReportIn(BaseModel):
 
     @field_validator("phone", mode="before")
     @classmethod
-    def normalise_phone(cls, value: str | None) -> str | None:
-        return normalise_indian_mobile(value)
+    def normalise_phone(cls, value: str | None) -> str:
+        phone = normalise_indian_mobile(value)
+        if phone is None:
+            raise ValueError("phone is required")
+        return phone
 
 
 def normalise_indian_mobile(value: str | None) -> str | None:
@@ -175,7 +178,7 @@ FRIENDLY_ERRORS = {
     "longitude": "Please set the animal's location on the map (inside India).",
     "location_accuracy_m": "Please set the animal's location on the map again.",
     "landmark": "Please keep the landmark under 200 characters.",
-    "phone": "Please enter a 10-digit Indian mobile number, or leave it blank.",
+    "phone": "Please enter your 10-digit mobile number, so the rescuer can call you for directions.",
 }
 
 

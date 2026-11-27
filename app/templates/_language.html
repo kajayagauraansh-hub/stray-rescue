@@ -1,0 +1,21 @@
+{# Language picker. Names are in each language's own script so people can find theirs.
+   Nothing is loaded from Google until someone picks a language (see static/translate.js). #}
+<label class="lang-picker notranslate" title="Read this page in another language">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+  <span class="sr-only">Language</span>
+  <select class="lang-select" aria-label="Language">
+    <option value="en">English</option>
+    <option value="hi">हिन्दी</option>
+    <option value="bn">বাংলা</option>
+    <option value="mr">मराठी</option>
+    <option value="te">తెలుగు</option>
+    <option value="ta">தமிழ்</option>
+    <option value="gu">ગુજરાતી</option>
+    <option value="ur">اردو</option>
+    <option value="kn">ಕನ್ನಡ</option>
+    <option value="or">ଓଡ଼ିଆ</option>
+    <option value="ml">മലയാളം</option>
+    <option value="pa">ਪੰਜਾਬੀ</option>
+    <option value="as">অসমীয়া</option>
+  </select>
+</label>

@@ -2,10 +2,11 @@
 <nav class="nav glass" aria-label="Main">
   <a href="/" class="brand" aria-label="Stray Rescue home">
     <svg class="paw-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#paw"/></svg>
-    <span class="brand-text">Stray Rescue</span>
+    <span class="brand-text notranslate">Stray Rescue</span>
   </a>
   <div class="nav-links">
-    <span class="nav-who">{{ who }}</span>
+    {% include "_language.html" %}
+    <span class="nav-who notranslate">{{ who }}</span>
     <form method="post" action="/logout">
       <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
       <button type="submit" class="nav-btn">Log out</button>

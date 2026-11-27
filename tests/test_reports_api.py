@@ -1,5 +1,7 @@
 """End-to-end tests of the reporting flow against the real database (rolled back)."""
 
+import re
+
 from sqlalchemy import text
 
 from tests.conftest import make_jpeg
@@ -96,13 +98,36 @@ def test_honeypot_blocks_bots(client, db_conn):
 
 
 def test_rate_limit_per_ip(client, db_conn):
-    # The test settings allow 3 reports per hour from one IP.
+    # The test settings allow 3 reports per hour from one IP (and 5 per phone per day).
     for _ in range(3):
-        assert submit(client, form={**FORM, "phone": ""}).status_code == 303
-    resp = submit(client, form={**FORM, "phone": ""})
+        assert submit(client).status_code == 303
+    resp = submit(client)
     assert resp.status_code == 429
     assert "several reports recently" in resp.text
 
 
 def test_unknown_status_link_shows_not_found(client):
     assert client.get("/status/not-a-real-token").status_code == 404
+
+
+def test_report_without_phone_is_rejected(client, db_conn):
+    before = count_reports(db_conn)
+    resp = submit(client, form={**FORM, "phone": ""})
+    assert resp.status_code == 422
+    assert "Please enter your 10-digit mobile number" in resp.text
+    assert count_reports(db_conn) == before
+
+
+def test_photo_can_come_from_gallery_or_camera(client):
+    page = client.get("/").text
+    gallery = re.search(r'<input type="file" name="photo"[^>]*>', page).group(0)
+    camera = re.search(r'<input type="file" id="photo-camera"[^>]*>', page).group(0)
+    assert "capture" not in gallery          # the main box lets people pick from the gallery
+    assert 'capture="environment"' in camera  # the button opens the camera directly
+    assert "name=" not in camera              # its photo is copied into the main field
+
+
+def test_language_picker_loads_nothing_from_google_by_default(client):
+    page = client.get("/").text
+    assert 'class="lang-select"' in page and "हिन्दी" in page
+    assert "translate.google.com" not in page   # only loaded by translate.js after someone picks a language

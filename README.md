@@ -17,6 +17,7 @@ the search widens. The reporter follows what happens through a private link.
 - [How it works](#how-it-works)
 - [Triage: how urgency is scored](#triage-how-urgency-is-scored)
 - [Privacy and safety](#privacy-and-safety)
+- [Languages](#languages)
 - [Legal and ethical notes](#legal-and-ethical-notes)
 - [Tech stack](#tech-stack)
 - [Run it locally](#run-it-locally)
@@ -41,7 +42,7 @@ whether they have room.
 
 | For | They can |
 |---|---|
-| **The public** (no account) | Report an animal: photo, map pin, animal type, condition, quick yes/no questions, short description, optional phone. Then follow the report on a private status page. |
+| **The public** (no account) | Report an animal: photo (from the gallery or the camera), map pin, animal type, condition, quick yes/no questions, short description in any language, and a phone number. Then follow the report on a private status page. Every page can be read in 12 Indian languages. |
 | **Shelters and rescuers** | Apply to join, and once approved: get email alerts, see nearby cases sorted by urgency with the reasons, **accept** / **decline** / **flag as fake**, call or WhatsApp the reporter after accepting, mark cases handled, and update free spaces with two taps. |
 | **Admins** | Approve, reject, suspend or reinstate shelters, and pick up reports that no shelter could take. |
 
@@ -110,7 +111,8 @@ Simple, readable rules, no machine learning. All in [`app/triage.py`](app/triage
 
 ## Privacy and safety
 
-- **Reporter's phone** is optional. It is shown **only** to the shelter that accepts the report
+- **Reporter's phone** is required, to discourage fake reports and so the rescuer can call for
+  directions. It is shown **only** to the shelter that accepts the report
   (and to admins for stuck cases), never on public pages or in emails or logs.
 - **Exact locations** are shown only to approved shelters that were alerted. Emails contain
   distance, not location.
@@ -125,7 +127,27 @@ Simple, readable rules, no machine learning. All in [`app/triage.py`](app/triage
   the event log, score history and capacity history, never edit or delete them. Supabase's
   public web API can't read any table (row-level security).
 - **Anti-spam:** a photo is required; there are rate limits per IP and per phone, a hidden
-  honeypot field for bots, and the two-shelter fake-report rule.
+  honeypot field for bots, a required phone number, and the two-shelter fake-report rule.
+  The phone number is **not verified** (no SMS code yet), so it raises the effort of faking a
+  report rather than proving who sent it.
+- **Translation is opt-in.** Nothing loads from Google until someone picks a language. After
+  that, the page's text is sent to Google Translate to be translated. Phone numbers, emails,
+  shelter names and private links are marked `notranslate` and are never sent for translation.
+
+## Languages
+
+A **🌐 language picker** in the top bar of every page offers English, हिन्दी, বাংলা, मराठी, తెలుగు,
+தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, ଓଡ଼ିଆ, മലയാളം, ਪੰਜਾਬੀ and অসমীয়া (each in its own script, so people can
+find theirs). It uses Google's free website translator ([`app/static/translate.js`](app/static/translate.js)):
+
+- Picking a language saves the choice (Google's `googtrans` cookie) and reloads the page translated.
+  Later pages stay in that language; picking English turns it off.
+- Reporters can **write their description in any language**. Shelters can switch their dashboard
+  to their own language to read it.
+- A note in the footer says the translation is automatic and the English version is the official one.
+- Limits: machine translation can be wrong, especially for legal text. Text inside form boxes
+  (placeholders) isn't translated. Google stopped officially offering this widget to new
+  websites, so it could stop working; the long-term fix is proper, human-checked translations.
 
 ## Legal and ethical notes
 
@@ -164,7 +186,8 @@ Simple, readable rules, no machine learning. All in [`app/triage.py`](app/triage
 | Design | One scrolling page with liquid-glass panels, 3D tilt and scroll animations; an automatic **lite mode** drops the effects on slow or data-saver connections |
 | Auth | Argon2 (`argon2-cffi`), signed session cookie (`itsdangerous`) |
 | Photos | Pillow (resize, strip metadata) |
-| Tests | pytest, 77 tests, against the real database inside rolled-back transactions |
+| Translation | Google's website translator, loaded only when someone picks a language |
+| Tests | pytest, 80 tests, against the real database inside rolled-back transactions |
 
 No JavaScript build step. The map library only downloads when you scroll near the form.
 
@@ -235,7 +258,7 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 .venv/bin/python -m pytest
 ```
 
-- **77 tests:** triage rules with worked examples, form validation, photo cleaning, logins and
+- **80 tests:** triage rules with worked examples, form validation, photo cleaning, logins and
   CSRF, shelter signup and approval, capacity, who-sees-what, alerting and ranking,
   escalation timing, accept races, fake-report rule, and email contents.
 - **Database tests use the real database but leave nothing behind:** each one runs inside a
@@ -301,7 +324,10 @@ before they are used for training.
 - [ ] Database backups, error monitoring, and an alert if the background job stops
 - [ ] Admin tools to close or reassign stuck reports (today admins can see them, not act on them)
 - [ ] A clear "not an emergency service" message with local helpline numbers
-- [ ] Hindi and regional languages, and an accessibility review
+- [ ] Human-checked translations of the key texts (especially the ABC Rules notice and the
+      privacy notice), instead of relying only on machine translation, plus an accessibility review
+- [ ] Phone verification by SMS code (OTP), if fake reports are still a problem. In India, SMS
+      needs DLT registration and costs money per message
 - [ ] A small pilot with a few real shelters before opening to the public
 
 ## Ideas for later

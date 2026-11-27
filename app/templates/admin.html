@@ -40,7 +40,7 @@
           <img class="rc-photo" src="/admin/reports/{{ r.id }}/photo" alt="Photo of the reported animal" loading="lazy">
           <p class="rc-desc">{{ r.description }}</p>
           {% if r.area_label %}<p class="hint">Landmark: {{ r.area_label }}</p>{% endif %}
-          <p>Reporter: {% if r.reporter_phone %}<a href="tel:{{ r.reporter_phone }}">{{ r.reporter_phone }}</a>{% else %}no phone left{% endif %}</p>
+          <p>Reporter: {% if r.reporter_phone %}<a class="notranslate" href="tel:{{ r.reporter_phone }}">{{ r.reporter_phone }}</a>{% else %}no phone left{% endif %}</p>
           <a class="btn btn-glass btn-small" target="_blank" rel="noopener"
              href="https://www.google.com/maps/search/?api=1&amp;query={{ '%.6f'|format(r.lat) }},{{ '%.6f'|format(r.lng) }}">Open exact location ↗</a>
         </article>
@@ -62,14 +62,14 @@
       <article class="shelter-card glass status-{{ s.status }}">
         <header class="sc-head">
           <div>
-            <h3>{{ s.name }}</h3>
+            <h3 class="notranslate">{{ s.name }}</h3>
             <p class="hint">{{ org_types.get(s.org_type, s.org_type) }} · applied {{ s.applied_at.strftime("%d %b %Y") }}</p>
           </div>
           <span class="pill pill-{{ {'pending': 'gold', 'approved': 'teal', 'suspended': 'pink', 'rejected': 'pink'}[s.status] }}">{{ s.status }}</span>
         </header>
 
         <dl class="sc-details">
-          <dt>Contact</dt><dd>{{ s.contact_name }} · <a href="tel:{{ s.phone }}">{{ s.phone }}</a> · <a href="mailto:{{ s.email }}">{{ s.email }}</a></dd>
+          <dt>Contact</dt><dd class="notranslate">{{ s.contact_name }} · <a href="tel:{{ s.phone }}">{{ s.phone }}</a> · <a href="mailto:{{ s.email }}">{{ s.email }}</a></dd>
           <dt>Address</dt>
           <dd>{{ s.address }}
             <a href="https://www.openstreetmap.org/?mlat={{ '%.6f'|format(s.lat) }}&amp;mlon={{ '%.6f'|format(s.lng) }}#map=17/{{ '%.6f'|format(s.lat) }}/{{ '%.6f'|format(s.lng) }}"

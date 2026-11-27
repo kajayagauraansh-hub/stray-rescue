@@ -147,9 +147,8 @@ async def submit_report(
     # 3. Rate limits, per (hashed) IP address and per (hashed) phone number.
     ip_hash = private_hash("ip:" + (request.client.host if request.client else "unknown"))
     too_many = count_hit(conn, ip_hash, "hour") > settings.max_reports_per_ip_per_hour
-    if report.phone:
-        phone_hash = private_hash("phone:" + report.phone)
-        too_many |= count_hit(conn, phone_hash, "day") > settings.max_reports_per_phone_per_day
+    phone_hash = private_hash("phone:" + report.phone)
+    too_many |= count_hit(conn, phone_hash, "day") > settings.max_reports_per_phone_per_day
     if too_many:
         # Returning normally still commits the counter increase; nothing else is saved.
         return render_form(
@@ -206,7 +205,6 @@ async def submit_report(
                     "condition": report.condition,
                     "flags": report.flags,
                     "description_length": len(report.description),
-                    "has_phone": report.phone is not None,
                     "location_accuracy_m": report.location_accuracy_m,
                 }),
             },

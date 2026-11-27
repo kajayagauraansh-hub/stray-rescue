@@ -128,7 +128,9 @@ def test_nobody_within_25_km_goes_to_admin(client, db_conn):
     client.cookies.clear()
     login(client, *make_admin(db_conn))
     page = client.get("/admin").text
-    assert re.search(r"Reports needing attention <span class=\"count\">1</span>", page)
+    # (The real database may hold other stuck reports, so look for this one, not a count.)
+    assert "Reports needing attention" in page
+    assert f"/admin/reports/{report.id}/photo" in page
     assert "+919876543210" in page                     # admins can call the reporter
 
 
