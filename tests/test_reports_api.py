@@ -50,11 +50,19 @@ def test_valid_report_is_saved_and_trackable(client, db_conn):
     assert (client.upload_dir / row.photo_path).exists()
 
     # An event was logged, and it does not contain the phone number.
-    event = db_conn.execute(
-        text("select event_type, data from events where report_id = :id"), {"id": row.id}
+    events = db_conn.execute(
+        text("select event_type, data from events where report_id = :id order by id"), {"id": row.id}
+    ).all()
+    assert [e.event_type for e in events] == ["report_created", "report_scored"]
+    assert "9876543210" not in str([e.data for e in events])
+
+    # It was scored, with reasons: injured 40 + bleeding 20 + can't walk 20 = 80, critical.
+    score = db_conn.execute(
+        text("select score, level, reasons, rules_version from triage_scores where report_id = :id"),
+        {"id": row.id},
     ).one()
-    assert event.event_type == "report_created"
-    assert "9876543210" not in str(event.data)
+    assert (score.score, score.level, score.rules_version) == (80, "critical", "v1")
+    assert [r["label"] for r in score.reasons] == ["Injured", "Bleeding", "Can't stand or walk"]
 
     # The status page works and doesn't reveal the phone number.
     page = client.get(status_path)

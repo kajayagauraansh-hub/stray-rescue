@@ -906,7 +906,7 @@ input[type="email"], input[type="password"], input[type="number"] {
 .inline-form { display: flex; gap: 8px; margin-top: 10px; }
 .inline-form input { flex: 1; }
 
-.reports-soon { border-style: dashed; }
+
 
 @media (min-width: 820px) {
   .dash-grid { grid-template-columns: 1fr 1fr; }
@@ -914,3 +914,76 @@ input[type="email"], input[type="password"], input[type="number"] {
 }
 
 .card-pad > .notice, .card-pad > .errors { margin-bottom: 16px; }
+
+/* ---------- Incoming reports (shelter dashboard) ---------- */
+
+.incoming { margin-top: 40px; }
+.empty-note { color: var(--muted); }
+.report-list { display: grid; gap: 18px; margin-top: 16px; }
+
+.report-card { padding: 20px; display: grid; gap: 12px; --lvl: var(--blue); border-color: color-mix(in srgb, var(--lvl) 60%, transparent); }
+.report-card.level-critical { --lvl: var(--pink); }
+.report-card.level-urgent   { --lvl: var(--gold); }
+.report-card.level-moderate { --lvl: var(--blue); }
+.report-card.level-low      { --lvl: var(--muted); }
+
+.rc-head { display: flex; gap: 14px; align-items: center; }
+.rc-score {
+  flex-shrink: 0;
+  width: 72px; height: 72px;
+  display: grid; place-content: center; text-align: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.35), transparent 60%), var(--lvl);
+  color: var(--ink);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--lvl) 60%, transparent);
+}
+.rc-score b { font-family: var(--font-display); font-size: 1.7rem; line-height: 1; }
+.rc-score small { font-size: 0.7rem; font-weight: 700; opacity: 0.75; }
+.level-critical .rc-score { color: #fff; }
+.level-critical .rc-score b { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.6; } }
+
+.rc-title h3 { margin: 4px 0 0; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.15; }
+.rc-title .hint { margin-top: 2px; }
+.level-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--lvl) 30%, transparent);
+  border: 1px solid var(--lvl);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rc-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 16px;
+  background: rgb(10 4 30 / 0.4);
+}
+.rc-desc { margin: 0; }
+
+.rc-why summary { cursor: pointer; font-weight: 700; color: var(--gold); }
+.reason-chips { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.reason-chips li {
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  font-size: 0.9rem;
+}
+.reason-chips b { color: var(--gold); }
+.reason-chips li.minus b { color: var(--muted); }
+.reason-chips li.neutral { color: var(--muted); font-style: italic; }
+.report-card > .btn { justify-self: start; }
+
+@media (min-width: 820px) {
+  .report-list { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1100px) {
+  .report-list { grid-template-columns: repeat(3, 1fr); }
+}
+.lite .level-critical .rc-score b { animation: none; }

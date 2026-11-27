@@ -1,13 +1,16 @@
-"""The shelter dashboard: approval status and quick capacity updates."""
+"""The shelter dashboard: approval status, incoming reports and quick capacity updates."""
 
 import json
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import Connection, text
 
 from app.auth import CurrentUser, require_shelter_user, verify_csrf
+from app.config import Settings, get_settings
 from app.db import get_conn
+from app.incoming import nearby_reports
 from app.schemas import ANIMAL_TYPES, ORG_TYPES
 from app.templating import templates
 
@@ -46,8 +49,27 @@ def dashboard(
             "org_types": ORG_TYPES,
             "animal_types": ANIMAL_TYPES,
             "welcome": request.query_params.get("welcome") == "1",
+            "reports": nearby_reports(conn, user.shelter_id),
         },
     )
+
+
+@router.get("/reports/{report_id}/photo")
+def report_photo(
+    report_id: UUID,
+    user: CurrentUser = Depends(require_shelter_user),
+    conn: Connection = Depends(get_conn),
+    settings: Settings = Depends(get_settings),
+):
+    """A report's photo, only for approved shelters that can see that report."""
+    found = nearby_reports(conn, user.shelter_id, report_id=report_id)
+    if not found:
+        raise HTTPException(404, "Photo not found.")
+    path = settings.upload_dir / found[0].photo_path
+    if not path.is_file():
+        raise HTTPException(404, "Photo not found.")
+    # "private": browsers may cache it, shared caches (proxies) must not.
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 def change_capacity(conn: Connection, user: CurrentUser, set_sql: str, params: dict):

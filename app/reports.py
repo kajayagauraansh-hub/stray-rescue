@@ -1,6 +1,7 @@
 """Public reporting flow: the form, saving a report, and the private status page."""
 
 import json
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
@@ -15,6 +16,7 @@ from app.rate_limit import count_hit
 from app.schemas import ANIMAL_TYPES, CONDITIONS, FLAGS, ReportIn, friendly_errors
 from app.security import hash_token, new_tracking_token, private_hash
 from app.templating import templates
+from app.triage import save_score, score_report
 
 router = APIRouter()
 IST = ZoneInfo("Asia/Kolkata")
@@ -196,6 +198,10 @@ async def submit_report(
                 }),
             },
         )
+
+        # Score how urgent it is (the reasons are saved with the score).
+        now = datetime.now(timezone.utc)
+        save_score(conn, report_id, score_report(report.condition, report.flags, now, now))
     except Exception:
         # The database save failed, so don't leave an orphan photo behind.
         (settings.upload_dir / photo_name).unlink(missing_ok=True)
