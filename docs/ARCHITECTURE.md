@@ -1,116 +1,106 @@
-# Architecture plan (v1)
+# Architecture (v1, as built)
 
-Status: reviewed and approved on 2026-11-23.
+The original plan was reviewed on 2026-11-23. This document describes what was actually built,
+and the decisions made along the way. For an overview and setup, see the [README](../README.md).
 
-## Goal
+## Components
 
-A rescue-coordination web app for stray and injured animals in India. A member
-of the public reports an animal; nearby verified shelters are alerted, ranked by
-distance and free capacity; one accepts; the reporter can follow the status.
+```
+Browser (phone-first)
+  │  server-rendered HTML + a little JS (Leaflet map, photo resize, instant capacity buttons)
+  ▼
+FastAPI app  (app/main.py)
+  ├─ public:   / (one scrolling page + report form) · POST /report · /status/{token}
+  ├─ shelters: /shelters/join · /login · /dashboard (+ accept/decline/false/handled, capacity)
+  ├─ admin:    /admin (shelter decisions, stuck reports)
+  └─ background job every 10 s (app/jobs.py)
+        ├─ escalate overdue reports      (advisory lock: one runner at a time)
+        └─ send queued alert emails      (outbox)
+  │
+  ▼
+Postgres + PostGIS on Supabase (Mumbai), connected as the limited role `stray_app`
+Photos on local disk (uploads/), served only through permission-checked routes
+```
 
-## Tech choices
+## Key decisions
 
-| Area | Choice | Why |
-|---|---|---|
-| Backend | FastAPI, SQLAlchemy, Alembic, Pydantic | Standard Python web stack |
-| Database | Postgres + PostGIS on Supabase | Location queries ("shelters within 5 km"); plain Postgres access, no Supabase-specific libraries, so we can move later |
-| Frontend | Server-rendered Jinja2 pages + a little JS; Leaflet + OpenStreetMap for the map pin (loaded only near the form). One scrolling page (Home, How it works, Report, Mission, Shelters) with liquid-glass panels, 3D tilt and scroll animations; an automatic "lite mode" drops the effects on slow or data-saver connections | No build step, all Python; rich design without hurting low-data users |
-| Artwork | Higgsfield-generated images, added once credits are available (CSS/SVG stand-ins until then) | Distinctive visuals |
-| Photos | Resized in the browser (~200 KB) before upload; EXIF metadata stripped on the server | Low data use; EXIF can contain GPS |
-| Notifications | Email + WhatsApp click-to-chat (`wa.me`) links | Free, no approvals. WhatsApp Business API / SMS (DLT) later |
-| Escalation | Background job every minute | Escalation logic is a plain, testable function |
-| Logins | Shelters and admins only (email + hashed password). Reporters are anonymous and get a private tracking link | No public accounts in v1 |
+| Decision | Why |
+|---|---|
+| Server-rendered pages, no JS framework | Small pages for low data, no build step, one language (Python) |
+| SQLAlchemy Core with plain SQL, no ORM | The SQL you read is the SQL that runs, which suits learning and PostGIS |
+| Plain SQL migration files, not Alembic | Easier to read; applied in number order |
+| Urgency score separate from shelter matching | Full shelters shouldn't make an animal look less urgent |
+| Alert everyone in range at once; first to accept wins | Speed matters more than a polite queue |
+| Escalate on timeout **or** when everyone declines | No point waiting 20 minutes once everyone has said no |
+| Two shelters to close a report as fake | One careless click can't bury a real case |
+| Email outbox, sent by a background job | Never email about something that was rolled back |
+| Limited DB role; append-only logs | The app can't rewrite its own history (training data, audits) |
+| Lite mode for slow/data-saver connections | Rich design without hurting people on 3G |
+| Live triage on page load, saved at submit and each escalation | Always-current waiting points without writing a row on every page view |
+
+## Database schema
+
+Migrations: `001_reports` → `002_shelters` → `003_app_role` → `004_triage_scores` → `005_notifications`.
+Row-level security is on for every table. Only `stray_app` has policies, so Supabase's public API sees nothing.
+
+```
+reports            id uuid · tracking_token_hash · animal_type · condition · description
+                   flags jsonb · photo_path · location geography(Point) · location_accuracy_m
+                   area_label (reporter's landmark) · reporter_phone · reporter_ip_hash
+                   status (new/notified/accepted/handled/false/expired)
+                   escalation_level · current_radius_km · last_escalated_at · needs_admin
+                   accepted_by_shelter_id → shelters · created_at · accepted_at · handled_at · outcome
+
+shelters           id uuid · name · org_type (shelter/rescuer/vet) · contact_name · phone · email
+                   address · location geography(Point) · service_radius_km · species_accepted text[]
+                   capacity_total · capacity_available · capacity_updated_at
+                   registration_number · website_or_social · about
+                   status (pending/approved/rejected/suspended) · applied_at
+                   reviewed_at · reviewed_by → staff_users · review_note
+
+staff_users        id uuid · email (unique, case-insensitive) · password_hash (argon2)
+                   role (shelter/admin) · shelter_id → shelters · created_at · last_login_at
+
+notifications      id · report_id → reports · shelter_id → shelters  (unique pair)
+                   escalation_level · radius_km · distance_m · rank · capacity_at_send · score_at_send
+                   channel · delivery_status (queued/sent/logged/failed) · created_at · sent_at
+                   response (pending/accepted/declined/false_report/superseded)
+                   decline_reason · responded_at
+
+triage_scores      id · report_id → reports · score · level · reasons jsonb · rules_version · computed_at
+capacity_updates   id · shelter_id → shelters · old_value · new_value · changed_by → staff_users · changed_at
+events             id · report_id · shelter_id · actor_type · actor_id · event_type · data jsonb · created_at
+rate_limit_hits    key (hashed IP / phone) · window_start · count
+```
+
+**What `stray_app` may do:** select / insert / update on `reports`, `shelters`, `staff_users`,
+`notifications` and `rate_limit_hits` (plus delete on `rate_limit_hits`); **select and insert
+only** on `events`, `triage_scores` and `capacity_updates`.
 
 ## Report lifecycle
 
 ```
-Reporter submits form ──► checks: photo present? rate limit OK?
-        │
-        ▼
-  Save report + log event ──► Triage: urgency score + reasons (saved)
-        │
-        ▼
-  Find approved shelters within 5 km that accept this species
-  Rank by distance and free capacity ──► email + dashboard alert
-        │
-        ├─ Shelter accepts  ──► other alerts marked "taken"; reporter sees "Accepted"
-        ├─ Shelter declines ──► logged with reason; others can still accept
-        ├─ "False report"   ──► counts toward spam detection
-        └─ No accept in 20 min ──► widen to 10 km, then 25 km, then flag for admin
-                                   (radius and timing are settings)
-Accepted ──► Handled (with outcome) ──► closed
+new ──dispatch──► notified ──accept──► accepted ──mark handled──► handled
+ │                   │  ▲
+ │                   │  └─ escalate (20 min, or all declined): next radius
+ │                   └─ 2 × "fake" ──► false
+ └─ nobody within the last radius ──► needs_admin = true (status unchanged;
+                                      earlier-alerted shelters can still accept)
 ```
 
-## Two separate scores
+## Who can see what
 
-- **Urgency score**: about the animal only. Decides how urgent a case is.
-- **Match ranking**: about the shelter (distance, free capacity). Decides who
-  is alerted first.
+| Data | Public | Reporter (status link) | Alerted shelter | Accepting shelter | Admin |
+|---|---|---|---|---|---|
+| Report exists, animal, condition | – | ✓ | ✓ | ✓ | ✓ |
+| Score and reasons | – | – | ✓ | ✓ | ✓ (stuck reports) |
+| Exact location, photo | – | – | ✓ | ✓ | ✓ (stuck reports) |
+| Reporter's phone | – | – | – | ✓ | ✓ (stuck reports) |
+| Accepting shelter's name, outcome | – | ✓ | – | ✓ | – |
 
-Keeping them apart stops a case from looking less urgent just because nearby
-shelters are full.
+These rules live in `app/incoming.py` (shelters) and the admin and status routes.
 
-Draft urgency rules (finalised in Step 4):
+## Known gaps
 
-- Condition: injured +40, sick +30, mother with young +30, abandoned +20, other +5
-- Yes/no questions: bleeding +20, can't stand or walk +20, hit by vehicle +15,
-  in traffic or danger +15, very young animal +15
-- Waiting: +5 per 15 minutes without acceptance, max +30
-
-Every score is stored with its reasons (e.g. `["Injured (+40)", "Bleeding (+20)"]`)
-and a `rules_version`.
-
-## Database schema
-
-```
-shelters            id, name, org_type (shelter/rescuer/vet), contact_name, phone, email,
-                    address, location GEOGRAPHY(Point), service_radius_km,
-                    species_accepted TEXT[], capacity_total, capacity_available,
-                    capacity_updated_at, status (pending/approved/rejected/suspended),
-                    applied_at, approved_at, approved_by, verification_notes
-
-staff_users         id, email, password_hash, role (shelter/admin), shelter_id, created_at
-
-reports             id (UUID), tracking_token_hash, animal_type, condition,
-                    description, flags JSONB, photo_path,
-                    location GEOGRAPHY(Point), area_label (approximate, public-safe),
-                    reporter_phone (nullable, never public), reporter_ip_hash,
-                    status (new/notified/accepted/handled/false/expired),
-                    escalation_level, current_radius_km, accepted_by_shelter_id,
-                    created_at, accepted_at, handled_at, outcome
-
-triage_scores       id, report_id, score, reasons JSONB, rules_version, computed_at
-
-notifications       id, report_id, shelter_id, escalation_level, distance_m,
-                    rank, capacity_at_send, channel, sent_at,
-                    response (pending/accepted/declined/false_report/superseded),
-                    decline_reason, responded_at
-
-capacity_updates    id, shelter_id, old_value, new_value, changed_by, changed_at
-
-events              id, report_id, shelter_id, actor_type, actor_id, event_type,
-                    data JSONB, created_at   -- append-only audit log / training data
-
-rate_limit_hits     key (ip_hash or phone_hash), window_start, count
-```
-
-## Privacy rules
-
-- The reporter's status page shows only status and approximate area.
-- Exact location goes only to approved shelters that were alerted.
-- The reporter's phone is shown only to the shelter that accepts.
-- IP addresses are stored only as hashes.
-- Photo EXIF metadata (which can include GPS) is removed on upload.
-
-## Legal and ethical notes
-
-- The report form shows a notice: healthy community dogs are sterilised,
-  vaccinated and returned under the Animal Birth Control Rules 2023, so please
-  report only injured, sick, abandoned or vulnerable animals.
-- **Needs a real legal check before any public launch:** ABC Rules 2023 and
-  Supreme Court orders on stray dogs and feeding; the DPDP Act 2023 for phone
-  numbers and locations; the basis on which we "verify" shelters.
-
-## Out of scope for v1
-
-Adoption listings, donations, ads, payments, public user accounts, AI/ML models.
+See "Before any public launch" in the README. The most important are the legal review,
+HTTPS, real email, object storage for photos, data retention, and admin actions for stuck reports.
