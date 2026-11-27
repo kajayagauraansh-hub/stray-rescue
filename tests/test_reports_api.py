@@ -8,8 +8,9 @@ FORM = {
     "animal_type": "dog",
     "condition": "injured",
     "description": "Brown dog limping, wound on back leg",
-    "latitude": "12.971600",
-    "longitude": "77.594600",
+    # In the Bay of Bengal, so no real shelter is ever alerted by these tests.
+    "latitude": "15.500000",
+    "longitude": "88.500000",
     "location_accuracy_m": "12",
     "landmark": "Behind the bus stop",
     "phone": "98765 43210",
@@ -46,14 +47,16 @@ def test_valid_report_is_saved_and_trackable(client, db_conn):
     assert row.flags["bleeding"] is True and row.flags["hit_by_vehicle"] is False
     assert row.reporter_phone == "+919876543210"
     assert row.status == "new"
-    assert abs(row.lat - 12.9716) < 1e-6 and abs(row.lng - 77.5946) < 1e-6
+    assert abs(row.lat - 15.5) < 1e-6 and abs(row.lng - 88.5) < 1e-6
     assert (client.upload_dir / row.photo_path).exists()
 
     # An event was logged, and it does not contain the phone number.
     events = db_conn.execute(
         text("select event_type, data from events where report_id = :id order by id"), {"id": row.id}
     ).all()
-    assert [e.event_type for e in events] == ["report_created", "report_scored"]
+    types = [e.event_type for e in events]
+    assert types[:2] == ["report_created", "report_scored"]
+    assert types[-1] == "needs_admin"          # no shelters out at sea, so an admin is alerted
     assert "9876543210" not in str([e.data for e in events])
 
     # It was scored, with reasons: injured 40 + bleeding 20 + can't walk 20 = 80, critical.
@@ -67,7 +70,7 @@ def test_valid_report_is_saved_and_trackable(client, db_conn):
     # The status page works and doesn't reveal the phone number.
     page = client.get(status_path)
     assert page.status_code == 200
-    assert "Received" in page.text
+    assert "our team has been alerted" in page.text     # nobody nearby, so the reporter is told
     assert "9876543210" not in page.text
 
 

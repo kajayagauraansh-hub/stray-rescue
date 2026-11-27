@@ -1,15 +1,18 @@
 """Admin pages: review shelter applications, approve, reject or suspend."""
 
 import json
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy import Connection, text
 
 from app.auth import CurrentUser, require_admin, verify_csrf
+from app.config import Settings, get_settings
 from app.db import get_conn
-from app.schemas import ANIMAL_TYPES, ORG_TYPES
+from app.schemas import ANIMAL_TYPES, CONDITIONS, ORG_TYPES
+from app.triage import format_minutes, score_report
 from app.templating import templates
 
 router = APIRouter(prefix="/admin")
@@ -52,6 +55,27 @@ def admin_home(
     for row in rows:
         grouped[row.status].append(row)
 
+    # Reports that ran out of search radius without anyone accepting: an admin
+    # should find help by phone. Most urgent first.
+    now = datetime.now(timezone.utc)
+    stuck = []
+    for r in conn.execute(text("""
+        select id, animal_type, condition, flags, description, area_label, reporter_phone,
+               status, created_at, current_radius_km,
+               extensions.st_y(location::extensions.geometry) as lat,
+               extensions.st_x(location::extensions.geometry) as lng
+        from reports
+        where needs_admin and status in ('new', 'notified')
+    """)).all():
+        stuck.append({
+            "row": r,
+            "animal": ANIMAL_TYPES.get(r.animal_type, r.animal_type),
+            "condition": CONDITIONS.get(r.condition, r.condition).lower(),
+            "triage": score_report(r.condition, r.flags, r.created_at, now, r.status),
+            "waiting": format_minutes((now - r.created_at).total_seconds() / 60),
+        })
+    stuck.sort(key=lambda item: -item["triage"].score)
+
     return templates.TemplateResponse(
         request,
         "admin.html",
@@ -63,8 +87,25 @@ def admin_home(
             "animal_types": ANIMAL_TYPES,
             "decisions": DECISIONS,
             "message": request.query_params.get("done"),
+            "stuck": stuck,
         },
     )
+
+
+@router.get("/reports/{report_id}/photo")
+def admin_report_photo(
+    report_id: UUID,
+    admin: CurrentUser = Depends(require_admin),
+    conn: Connection = Depends(get_conn),
+    settings: Settings = Depends(get_settings),
+):
+    photo_path = conn.execute(
+        text("select photo_path from reports where id = :id"), {"id": report_id}
+    ).scalar_one_or_none()
+    path = settings.upload_dir / photo_path if photo_path else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Photo not found.")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/shelters/{shelter_id}/decision", dependencies=[Depends(verify_csrf)])

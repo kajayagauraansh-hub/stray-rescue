@@ -4,6 +4,42 @@
 
 {% block nav %}{% with who = shelter.name %}{% include "_staff_nav.html" %}{% endwith %}{% endblock %}
 
+{# The top of a report card: score, title, photo, description and the reasons. #}
+{% macro report_body(r) %}
+  <header class="rc-head">
+    <div class="rc-score" aria-label="Urgency score {{ r.triage.score }} out of 100">
+      <b>{{ r.triage.score }}</b><small>/100</small>
+    </div>
+    <div class="rc-title">
+      <span class="level-pill">{{ r.triage.level }}</span>
+      <h3>{{ r.animal_label }} · {{ r.condition_label|lower }}</h3>
+      <p class="hint">{{ r.distance_text }} · reported {{ r.waiting_text }}</p>
+    </div>
+  </header>
+
+  <img class="rc-photo" src="/dashboard/reports/{{ r.id }}/photo" alt="Photo of the reported animal"
+       loading="lazy" decoding="async">
+
+  <p class="rc-desc">{{ r.description }}</p>
+  {% if r.landmark %}<p class="hint">Landmark: {{ r.landmark }}</p>{% endif %}
+
+  <details class="rc-why">
+    <summary>Why this score</summary>
+    <ul class="reason-chips">
+      {% for reason in r.triage.reasons %}
+      <li class="{{ 'neutral' if reason.points == 0 else ('minus' if reason.points < 0 else '') }}">
+        {% if reason.points %}<b>{{ "%+d"|format(reason.points) }}</b>{% endif %} {{ reason.label }}
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+
+  <a class="btn btn-glass btn-small" target="_blank" rel="noopener"
+     href="https://www.google.com/maps/search/?api=1&amp;query={{ '%.6f'|format(r.lat) }},{{ '%.6f'|format(r.lng) }}">
+    Open exact location ↗
+  </a>
+{% endmacro %}
+
 {% block content %}
 <div class="page-wrap">
   <header class="section-head">
@@ -14,7 +50,92 @@
     </h1>
   </header>
 
-  <div class="dash-grid">
+  {% if message %}
+  <div class="flash glass flash-{{ message[0] }}" role="status"><p>{{ message[1] }}</p></div>
+  {% endif %}
+
+  {# ================= Accepted by you ================= #}
+  {% if accepted %}
+  <section class="incoming" id="accepted">
+    <h2 class="section-title">Accepted by you <span class="count">{{ accepted|length }}</span></h2>
+    <div class="report-list">
+      {% for r in accepted %}
+      <article class="report-card glass level-{{ r.triage.level }} is-accepted">
+        {{ report_body(r) }}
+
+        <div class="contact-box">
+          {% if r.reporter_phone %}
+            <p class="label">Reporter's phone</p>
+            <p class="phone">{{ r.reporter_phone }}</p>
+            <div class="decision-buttons">
+              <a class="btn btn-primary btn-small" href="tel:{{ r.reporter_phone }}">Call</a>
+              <a class="btn btn-glass btn-small" target="_blank" rel="noopener"
+                 href="https://wa.me/{{ r.whatsapp_number }}?text={{ ('Hello, this is ' ~ shelter.name ~ ' from Stray Rescue. We are coming for the ' ~ r.animal_label|lower ~ ' you reported.')|urlencode }}">WhatsApp</a>
+            </div>
+          {% else %}
+            <p class="hint">The reporter didn't leave a phone number.</p>
+          {% endif %}
+        </div>
+
+        <form method="post" action="/dashboard/reports/{{ r.id }}/handled" class="decision-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <label for="outcome-{{ r.id }}">When you're done, what happened?</label>
+          <select name="outcome" id="outcome-{{ r.id }}" required>
+            <option value="">Choose…</option>
+            {% for key, label in outcomes.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-glass btn-small">Mark as handled</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# ================= Incoming reports ================= #}
+  <section class="incoming" id="incoming">
+    <h2 class="section-title">Incoming reports <span class="count">{{ reports|length }}</span></h2>
+
+    {% if shelter.status != "approved" %}
+      <p class="glass card-pad empty-note">Once you're approved, reports near you will appear
+        here, most urgent first.</p>
+    {% elif not reports %}
+      <p class="glass card-pad empty-note">No reports waiting for you. When an animal near you
+        needs help, we'll email you and it will appear here.</p>
+    {% else %}
+      <p class="hint">Most urgent first. If nobody accepts within a while, we alert rescuers further away.</p>
+      <div class="report-list">
+        {% for r in reports %}
+        <article class="report-card glass level-{{ r.triage.level }}" data-reveal style="--d:{{ loop.index0 % 4 }}">
+          {{ report_body(r) }}
+
+          <form method="post" action="/dashboard/reports/{{ r.id }}/accept">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <button type="submit" class="btn btn-primary btn-block">Accept, we'll go</button>
+          </form>
+
+          <details class="rc-more">
+            <summary>Can't help?</summary>
+            <form method="post" action="/dashboard/reports/{{ r.id }}/decline" class="decision-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <label for="reason-{{ r.id }}" class="sr-only">Reason</label>
+              <select name="reason" id="reason-{{ r.id }}">
+                {% for key, label in decline_reasons.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+              </select>
+              <button type="submit" class="btn btn-glass btn-small">Decline</button>
+            </form>
+            <form method="post" action="/dashboard/reports/{{ r.id }}/false" class="decision-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <button type="submit" class="btn btn-glass btn-small btn-quiet">This report looks fake</button>
+            </form>
+          </details>
+        </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  <div class="dash-grid dash-after">
     <section class="glass card-pad status-panel status-{{ shelter.status }}" data-reveal>
       <p class="label">Account status</p>
       <p class="status-big">{{ shelter.status|capitalize }}</p>
@@ -66,62 +187,7 @@
         <dt>Travels</dt><dd>up to {{ shelter.service_radius_km|round|int }} km</dd>
       </dl>
     </section>
-
   </div>
-
-  {# ================= Incoming reports ================= #}
-  <section class="incoming" id="incoming">
-    <h2 class="section-title">Incoming reports <span class="count">{{ reports|length }}</span></h2>
-
-    {% if shelter.status != "approved" %}
-      <p class="glass card-pad empty-note">Once you're approved, open reports near you will appear
-        here, most urgent first.</p>
-    {% elif not reports %}
-      <p class="glass card-pad empty-note">No open reports within {{ shelter.service_radius_km|round|int }} km
-        for the animals you take. New ones will appear here. Refresh to check.</p>
-    {% else %}
-      <p class="hint">Sorted by urgency, then distance. Scores update as reports wait.
-        Accepting and declining arrive in the next update.</p>
-      <div class="report-list">
-        {% for r in reports %}
-        <article class="report-card glass level-{{ r.triage.level }}" data-reveal style="--d:{{ loop.index0 % 4 }}">
-          <header class="rc-head">
-            <div class="rc-score" aria-label="Urgency score {{ r.triage.score }} out of 100">
-              <b>{{ r.triage.score }}</b><small>/100</small>
-            </div>
-            <div class="rc-title">
-              <span class="level-pill">{{ r.triage.level }}</span>
-              <h3>{{ r.animal_label }} · {{ r.condition_label|lower }}</h3>
-              <p class="hint">{{ r.distance_text }} · reported {{ r.waiting_text }}</p>
-            </div>
-          </header>
-
-          <img class="rc-photo" src="/dashboard/reports/{{ r.id }}/photo" alt="Photo of the reported animal"
-               loading="lazy" decoding="async">
-
-          <p class="rc-desc">{{ r.description }}</p>
-          {% if r.landmark %}<p class="hint">Landmark: {{ r.landmark }}</p>{% endif %}
-
-          <details class="rc-why" open>
-            <summary>Why this score</summary>
-            <ul class="reason-chips">
-              {% for reason in r.triage.reasons %}
-              <li class="{{ 'neutral' if reason.points == 0 else ('minus' if reason.points < 0 else '') }}">
-                {% if reason.points %}<b>{{ "%+d"|format(reason.points) }}</b>{% endif %} {{ reason.label }}
-              </li>
-              {% endfor %}
-            </ul>
-          </details>
-
-          <a class="btn btn-glass btn-small" target="_blank" rel="noopener"
-             href="https://www.google.com/maps/search/?api=1&amp;query={{ '%.6f'|format(r.lat) }},{{ '%.6f'|format(r.lng) }}">
-            Open exact location ↗
-          </a>
-        </article>
-        {% endfor %}
-      </div>
-    {% endif %}
-  </section>
 </div>
 {% endblock %}
 

@@ -987,3 +987,28 @@ input[type="email"], input[type="password"], input[type="number"] {
   .report-list { grid-template-columns: repeat(3, 1fr); }
 }
 .lite .level-critical .rc-score b { animation: none; }
+
+/* ---------- Responding to reports ---------- */
+
+select {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  padding: 12px 14px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 14px;
+  background: rgb(10 4 30 / 0.55);
+}
+.flash-ok { border-color: rgb(18 214 176 / 0.7); }
+.flash-warn { border-color: rgb(255 182 39 / 0.8); }
+.dash-after { margin-top: 40px; }
+.incoming:first-of-type { margin-top: 0; }
+
+.rc-more summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.rc-more .decision-form { margin-top: 10px; }
+.btn-quiet { opacity: 0.8; font-weight: 600; }
+
+.report-card.is-accepted { border-color: rgb(18 214 176 / 0.8); box-shadow: var(--glass-shadow), 0 0 0 2px rgb(18 214 176 / 0.25); }
+.contact-box { padding: 14px; border-radius: 16px; background: rgb(18 214 176 / 0.12); border: 1px solid rgb(18 214 176 / 0.4); }
+.contact-box .label { margin-top: 0; }
+.contact-box .phone { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; }

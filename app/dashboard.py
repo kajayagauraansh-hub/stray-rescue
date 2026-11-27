@@ -10,7 +10,8 @@ from sqlalchemy import Connection, text
 from app.auth import CurrentUser, require_shelter_user, verify_csrf
 from app.config import Settings, get_settings
 from app.db import get_conn
-from app.incoming import nearby_reports
+from app import responses
+from app.incoming import accepted_reports, incoming_reports, visible_report
 from app.schemas import ANIMAL_TYPES, ORG_TYPES
 from app.templating import templates
 
@@ -23,6 +24,44 @@ STATUS_MESSAGES = {
     "rejected": "Your application wasn't approved.",
     "suspended": "Your account is suspended, so you won't receive reports for now.",
 }
+
+# Messages shown after a button press (?done=...).
+RESULT_MESSAGES = {
+    "accepted": ("ok", "You accepted the report. The reporter's number is below if they left one. "
+                       "Remember to update your free spaces."),
+    "taken": ("warn", "Another rescuer accepted this report a moment ago. Thank you for responding!"),
+    "declined": ("ok", "Declined. We'll keep looking for someone else."),
+    "flagged": ("ok", "Thanks. We've noted that this report looks fake."),
+    "closed_false": ("ok", "Thanks. Enough rescuers flagged this report, so it has been closed as fake."),
+    "handled": ("ok", "Marked as handled. Thank you for helping!"),
+    "not_yours": ("warn", "That report is no longer waiting for your answer."),
+    "bad_outcome": ("warn", "Please choose what happened before marking it handled."),
+}
+
+
+@router.post("/reports/{report_id}/{action}", dependencies=[Depends(verify_csrf)])
+def respond(
+    report_id: UUID,
+    action: str,
+    reason: str = Form(default=""),
+    outcome: str = Form(default=""),
+    user: CurrentUser = Depends(require_shelter_user),
+    conn: Connection = Depends(get_conn),
+    settings: Settings = Depends(get_settings),
+):
+    """Accept, decline, flag as fake, or mark handled."""
+    if action == "accept":
+        result = responses.accept(conn, user, report_id)
+    elif action == "decline":
+        result = responses.decline(conn, user, report_id, reason, settings)
+    elif action == "false":
+        result = responses.flag_false(conn, user, report_id, settings)
+    elif action == "handled":
+        result = responses.mark_handled(conn, user, report_id, outcome)
+    else:
+        raise HTTPException(404, "Unknown action.")
+    anchor = "#accepted" if result == "accepted" else "#incoming"
+    return RedirectResponse(f"/dashboard?done={result}{anchor}", status_code=303)
 
 
 @router.get("", response_class=HTMLResponse)
@@ -49,7 +88,11 @@ def dashboard(
             "org_types": ORG_TYPES,
             "animal_types": ANIMAL_TYPES,
             "welcome": request.query_params.get("welcome") == "1",
-            "reports": nearby_reports(conn, user.shelter_id),
+            "reports": incoming_reports(conn, user.shelter_id),
+            "accepted": accepted_reports(conn, user.shelter_id),
+            "decline_reasons": responses.DECLINE_REASONS,
+            "outcomes": responses.OUTCOMES,
+            "message": RESULT_MESSAGES.get(request.query_params.get("done", "")),
         },
     )
 
@@ -61,11 +104,11 @@ def report_photo(
     conn: Connection = Depends(get_conn),
     settings: Settings = Depends(get_settings),
 ):
-    """A report's photo, only for approved shelters that can see that report."""
-    found = nearby_reports(conn, user.shelter_id, report_id=report_id)
-    if not found:
+    """A report's photo, only for shelters alerted about it or that accepted it."""
+    report = visible_report(conn, user.shelter_id, report_id)
+    if report is None:
         raise HTTPException(404, "Photo not found.")
-    path = settings.upload_dir / found[0].photo_path
+    path = settings.upload_dir / report.photo_path
     if not path.is_file():
         raise HTTPException(404, "Photo not found.")
     # "private": browsers may cache it, shared caches (proxies) must not.

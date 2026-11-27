@@ -67,14 +67,14 @@ def test_far_away_report_is_not_shown(client, db_conn):
     apply(client)          # travels 15 km
     approve(db_conn)
     submit(client, form={**FORM, **FAR})
-    assert "No open reports" in client.get("/dashboard").text
+    assert "No reports waiting for you" in client.get("/dashboard").text
 
 
 def test_animals_the_shelter_does_not_take_are_not_shown(client, db_conn):
     apply(client)          # dogs and cats only
     approve(db_conn)
     submit(client, form={**FORM, "animal_type": "cow"})
-    assert "No open reports" in client.get("/dashboard").text
+    assert "No reports waiting for you" in client.get("/dashboard").text
 
 
 def test_accepted_reports_leave_the_list(client, db_conn):
@@ -82,7 +82,7 @@ def test_accepted_reports_leave_the_list(client, db_conn):
     approve(db_conn)
     submit(client)
     db_conn.execute(text("update reports set status = 'accepted'"))
-    assert "No open reports" in client.get("/dashboard").text
+    assert "No reports waiting for you" in client.get("/dashboard").text
 
 
 def test_pending_shelter_sees_nothing(client, db_conn):

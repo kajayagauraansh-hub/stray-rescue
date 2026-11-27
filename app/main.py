@@ -3,6 +3,10 @@
 Run locally with:  .venv/bin/uvicorn app.main:app --reload
 """
 
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,14 +18,30 @@ from app.admin import router as admin_router
 from app.auth import LoginRequired
 from app.config import PROJECT_ROOT, get_settings
 from app.dashboard import router as dashboard_router
+from app.jobs import run_forever
 from app.reports import router as reports_router
 from app.shelters import router as shelters_router
 from app.templating import templates
 
-app = FastAPI(title="Stray Rescue")
+# Show the app's own log messages (including printed emails) in the terminal.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     [%(name)s] %(message)s")
+logging.getLogger("stray_rescue").setLevel(logging.INFO)
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the background jobs (emails, escalation) with the server, stop them with it."""
+    task = asyncio.create_task(run_forever()) if settings.run_background_jobs else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="Stray Rescue", lifespan=lifespan)
 
 # Signed session cookie for shelter and admin logins.
-settings = get_settings()
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.secret_key,

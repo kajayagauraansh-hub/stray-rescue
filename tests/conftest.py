@@ -16,6 +16,7 @@ from sqlalchemy import create_engine
 
 # Tests use their own hashing key.
 os.environ["SECRET_KEY"] = "test-secret-key"
+os.environ["RUN_BACKGROUND_JOBS"] = "false"   # tests run the jobs themselves
 
 from app.config import Settings, get_settings  # noqa: E402
 

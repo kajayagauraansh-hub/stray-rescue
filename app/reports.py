@@ -11,6 +11,8 @@ from sqlalchemy import Connection, text
 
 from app.config import Settings, get_settings
 from app.db import get_conn
+from app.dispatch import dispatch
+from app.responses import OUTCOMES
 from app.photos import MAX_UPLOAD_BYTES, PhotoError, clean_photo, save_photo
 from app.rate_limit import count_hit
 from app.schemas import ANIMAL_TYPES, CONDITIONS, FLAGS, ReportIn, friendly_errors
@@ -27,9 +29,20 @@ STATUS_TEXT = {
     "notified": "Nearby rescuers have been alerted.",
     "accepted": "A rescuer has accepted this case.",
     "handled": "This case has been handled. Thank you for reporting!",
-    "false": "This report was closed by a rescuer.",
+    "false": "This report was closed by rescuers.",
     "expired": "We could not find a rescuer in time. Please also try local helplines.",
 }
+
+
+def status_text(row) -> str:
+    if row.status == "accepted" and row.shelter_name:
+        return f"{row.shelter_name} has accepted this case and is on the way."
+    if row.status in ("new", "notified") and row.needs_admin:
+        return ("We couldn't find a rescuer near this spot yet, so our team has been alerted "
+                "to find help. If you can, please also call a local animal helpline.")
+    if row.status == "notified" and row.alerted:
+        return f"{row.alerted} nearby rescuer{'s have' if row.alerted != 1 else ' has'} been alerted."
+    return STATUS_TEXT.get(row.status, row.status)
 
 # The happy path a report moves along, shown as a tracker on the status page.
 TRACKER_STEPS = [
@@ -199,9 +212,11 @@ async def submit_report(
             },
         )
 
-        # Score how urgent it is (the reasons are saved with the score).
+        # Score how urgent it is (the reasons are saved with the score),
+        # then alert nearby shelters. Their emails go out once this is saved.
         now = datetime.now(timezone.utc)
         save_score(conn, report_id, score_report(report.condition, report.flags, now, now))
+        dispatch(conn, report_id, settings, now)
     except Exception:
         # The database save failed, so don't leave an orphan photo behind.
         (settings.upload_dir / photo_name).unlink(missing_ok=True)
@@ -215,8 +230,12 @@ async def submit_report(
 def report_status(request: Request, token: str, new: int = 0, conn: Connection = Depends(get_conn)):
     row = conn.execute(
         text("""
-            select animal_type, condition, area_label, status, created_at
-            from reports where tracking_token_hash = :token_hash
+            select r.animal_type, r.condition, r.area_label, r.status, r.created_at,
+                   r.needs_admin, r.outcome, s.name as shelter_name,
+                   (select count(*) from notifications n where n.report_id = r.id) as alerted
+            from reports r
+            left join shelters s on s.id = r.accepted_by_shelter_id
+            where r.tracking_token_hash = :token_hash
         """),
         {"token_hash": hash_token(token)},
     ).one_or_none()
@@ -231,8 +250,9 @@ def report_status(request: Request, token: str, new: int = 0, conn: Connection =
             "report": row,
             "animal_label": ANIMAL_TYPES.get(row.animal_type, row.animal_type),
             "condition_label": CONDITIONS.get(row.condition, row.condition),
-            "status_text": STATUS_TEXT.get(row.status, row.status),
+            "status_text": status_text(row),
             "steps": tracker_steps(row.status),
+            "outcome_label": OUTCOMES.get(row.outcome) if row.outcome else None,
             "reported_at": row.created_at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST"),
             "is_new": bool(new),
             "status_url": str(request.url).split("?")[0],
