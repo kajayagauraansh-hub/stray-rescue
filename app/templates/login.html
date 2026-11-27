@@ -8,6 +8,14 @@
     <p class="eyebrow">Shelters &amp; admins</p>
     <h1 class="display-2">Log <span class="hl hl-gold">in</span></h1>
 
+    {% if current_user and not error %}
+    <div class="notice glass" role="status">
+      <p>You're logged in as <strong>{{ current_user.email }}</strong>.
+        <a href="{{ current_home }}">Go to your {{ "admin page" if current_user.role == "admin" else "dashboard" }}</a>,
+        or log in with a different account below.</p>
+    </div>
+    {% endif %}
+
     {% if error %}
     <div class="errors glass" role="alert"><p>{{ error }}</p></div>
     {% endif %}

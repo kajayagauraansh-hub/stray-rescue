@@ -107,12 +107,17 @@ def csrf_token(request: Request) -> str:
     return token
 
 
-async def verify_csrf(request: Request) -> None:
-    """Dependency for form posts: the form's token must match the session's."""
+async def csrf_ok(request: Request) -> bool:
+    """True if the form's CSRF token matches the session's."""
     form = await request.form()
     sent = form.get("csrf_token") or request.headers.get("x-csrf-token", "")
     expected = request.session.get("csrf")
-    if not expected or not secrets.compare_digest(str(sent), expected):
+    return bool(expected) and secrets.compare_digest(str(sent), expected)
+
+
+async def verify_csrf(request: Request) -> None:
+    """Dependency for form posts: the form's token must match the session's."""
+    if not await csrf_ok(request):
         raise HTTPException(
             status_code=403,
             detail="This form has expired. Please go back, refresh the page and try again.",

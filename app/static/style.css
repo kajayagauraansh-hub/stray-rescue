@@ -912,3 +912,5 @@ input[type="email"], input[type="password"], input[type="number"] {
   .dash-grid { grid-template-columns: 1fr 1fr; }
   .shelter-list { grid-template-columns: 1fr 1fr; }
 }
+
+.card-pad > .notice, .card-pad > .errors { margin-bottom: 16px; }

@@ -228,3 +228,45 @@ def test_cannot_suspend_a_pending_shelter(client, db_conn):
 def test_shelter_account_cannot_open_admin(client, db_conn):
     apply(client)    # logged in as the new shelter
     assert client.get("/admin").status_code == 403
+
+
+# ---------- Switching accounts in one browser ----------
+
+def test_shelter_can_switch_to_admin_in_same_browser(client, db_conn):
+    """Regression: after applying, /login used to bounce you to the shelter dashboard."""
+    email, password = make_admin(db_conn)
+    apply(client)                                  # now logged in as the shelter
+
+    page = client.get("/login", follow_redirects=False)
+    assert page.status_code == 200                 # the form is shown, not a redirect
+    assert "logged in as <strong>paws.test@example.com</strong>" in page.text
+
+    resp = login(client, email, password)
+    assert resp.headers["location"] == "/admin"
+    assert client.get("/admin").status_code == 200
+
+
+def test_out_of_date_login_form_shows_form_again(client, db_conn):
+    """Regression: a login form opened before you applied in another tab gave a dead-end 403."""
+    email, password = make_admin(db_conn)
+    old_token = csrf_from(client, "/login")        # login page opened first…
+    apply(client)                                  # …then applied in another tab (new session)
+
+    resp = client.post("/login", data={"email": email, "password": password,
+                                       "csrf_token": old_token}, follow_redirects=False)
+    assert resp.status_code == 400
+    assert "session changed in another tab" in resp.text
+    assert 'name="csrf_token"' in resp.text        # a fresh form to try again
+
+    # Submitting the fresh form works.
+    fresh = re.search(r'name="csrf_token" value="([^"]+)"', resp.text).group(1)
+    resp = client.post("/login", data={"email": email, "password": password,
+                                       "csrf_token": fresh}, follow_redirects=False)
+    assert resp.headers["location"] == "/admin"
+
+
+def test_admins_only_page_offers_account_switch(client, db_conn):
+    apply(client)
+    page = client.get("/admin")
+    assert page.status_code == 403
+    assert "Log in with a different account" in page.text

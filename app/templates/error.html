@@ -8,7 +8,12 @@
     <p class="eyebrow">Error {{ status }}</p>
     <h1 class="display-2">Sorry, that didn't work</h1>
     <p class="lead">{{ message }}</p>
-    <a href="/" class="btn btn-glass">Back to home</a>
+    <div class="hero-actions">
+      {% if status == 403 %}
+      <a href="/login" class="btn btn-primary">Log in with a different account</a>
+      {% endif %}
+      <a href="/" class="btn btn-glass">Back to home</a>
+    </div>
   </section>
 </div>
 {% endblock %}
