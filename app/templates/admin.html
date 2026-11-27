@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Admin · Stray Rescue{% endblock %}
+
+{% block nav %}{% with who = "Admin · " ~ admin.email %}{% include "_staff_nav.html" %}{% endwith %}{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal>Admin</p>
+    <h1 class="display-2" data-reveal style="--d:1">Shelter <span class="hl hl-gold">applications</span></h1>
+    <p class="lead" data-reveal style="--d:2">
+      Before approving, check the applicant is real: call the phone number, look at their
+      social media or registration, and make sure the map pin matches the address.
+    </p>
+  </header>
+
+  {% if message %}
+  <div class="success-card glass flash" role="status"><p>Done: the shelter is now <strong>{{ message }}</strong>.</p></div>
+  {% endif %}
+
+  {% for status, title in sections %}
+  <section class="admin-section">
+    <h2 class="section-title">{{ title }} <span class="count">{{ grouped[status]|length }}</span></h2>
+
+    {% if not grouped[status] %}
+      <p class="hint">None.</p>
+    {% endif %}
+
+    <div class="shelter-list">
+    {% for s in grouped[status] %}
+      <article class="shelter-card glass status-{{ s.status }}">
+        <header class="sc-head">
+          <div>
+            <h3>{{ s.name }}</h3>
+            <p class="hint">{{ org_types.get(s.org_type, s.org_type) }} · applied {{ s.applied_at.strftime("%d %b %Y") }}</p>
+          </div>
+          <span class="pill pill-{{ {'pending': 'gold', 'approved': 'teal', 'suspended': 'pink', 'rejected': 'pink'}[s.status] }}">{{ s.status }}</span>
+        </header>
+
+        <dl class="sc-details">
+          <dt>Contact</dt><dd>{{ s.contact_name }} · <a href="tel:{{ s.phone }}">{{ s.phone }}</a> · <a href="mailto:{{ s.email }}">{{ s.email }}</a></dd>
+          <dt>Address</dt>
+          <dd>{{ s.address }}
+            <a href="https://www.openstreetmap.org/?mlat={{ '%.6f'|format(s.lat) }}&amp;mlon={{ '%.6f'|format(s.lng) }}#map=17/{{ '%.6f'|format(s.lat) }}/{{ '%.6f'|format(s.lng) }}"
+               target="_blank" rel="noopener">check pin on map ↗</a></dd>
+          <dt>Animals</dt><dd>{% for a in s.species_accepted %}{{ animal_types.get(a, a) }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+          <dt>Space</dt><dd>{{ s.capacity_available }} free of {{ s.capacity_total }} · travels up to {{ s.service_radius_km|round|int }} km</dd>
+          {% if s.registration_number %}<dt>Registration</dt><dd>{{ s.registration_number }}</dd>{% endif %}
+          {% if s.website_or_social %}<dt>Online</dt><dd>{{ s.website_or_social }}</dd>{% endif %}
+          {% if s.about %}<dt>About</dt><dd>{{ s.about }}</dd>{% endif %}
+          {% if s.reviewed_at %}
+          <dt>Last decision</dt>
+          <dd>{{ s.reviewed_at.strftime("%d %b %Y") }} by {{ s.reviewed_by_email }}{% if s.review_note %}: “{{ s.review_note }}”{% endif %}</dd>
+          {% endif %}
+        </dl>
+
+        <form method="post" action="/admin/shelters/{{ s.id }}/decision" class="decision-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <label for="note-{{ s.id }}" class="sr-only">Note</label>
+          <input type="text" name="note" id="note-{{ s.id }}" maxlength="500"
+                 placeholder="Note (required to reject or suspend)">
+          <div class="decision-buttons">
+            {% for decision, (allowed_from, new_status) in decisions.items() if s.status in allowed_from %}
+              <button type="submit" name="decision" value="{{ decision }}"
+                      class="btn btn-small {{ 'btn-primary' if decision == 'approve' else 'btn-glass' }}">
+                {{ {'approve': 'Reinstate' if s.status == 'suspended' else 'Approve', 'reject': 'Reject', 'suspend': 'Suspend'}[decision] }}
+              </button>
+            {% endfor %}
+          </div>
+        </form>
+      </article>
+    {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <p class="hint">To add another admin, run <code>.venv/bin/python -m app.create_admin their@email.com</code> on the server.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Shelter login · Stray Rescue{% endblock %}
+
+{% block content %}
+<div class="narrow">
+  <section class="glass card-pad" data-reveal>
+    <p class="eyebrow">Shelters &amp; admins</p>
+    <h1 class="display-2">Log <span class="hl hl-gold">in</span></h1>
+
+    {% if error %}
+    <div class="errors glass" role="alert"><p>{{ error }}</p></div>
+    {% endif %}
+
+    <form method="post" action="/login" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <label for="email">Email</label>
+      <input type="email" name="email" id="email" autocomplete="username" required value="{{ email }}">
+      <label for="password">Password</label>
+      <input type="password" name="password" id="password" autocomplete="current-password" required>
+      <button type="submit" class="btn btn-primary btn-block">Log in</button>
+    </form>
+
+    <p class="hint">Run a shelter or rescue team and don't have an account?
+      <a href="/shelters/join">Apply to join</a>.</p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Something went wrong · Stray Rescue{% endblock %}
+
+{% block content %}
+<div class="narrow">
+  <section class="glass card-pad" data-reveal>
+    <p class="eyebrow">Error {{ status }}</p>
+    <h1 class="display-2">Sorry, that didn't work</h1>
+    <p class="lead">{{ message }}</p>
+    <a href="/" class="btn btn-glass">Back to home</a>
+  </section>
+</div>
+{% endblock %}

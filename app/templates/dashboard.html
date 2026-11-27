@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · {{ shelter.name }} · Stray Rescue{% endblock %}
+
+{% block nav %}{% with who = shelter.name %}{% include "_staff_nav.html" %}{% endwith %}{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal>{{ org_types.get(shelter.org_type, shelter.org_type) }}</p>
+    <h1 class="display-2" data-reveal style="--d:1">
+      {% if welcome %}Thanks for applying, <span class="hl hl-teal">{{ shelter.name }}</span>
+      {% else %}<span class="hl hl-gold">{{ shelter.name }}</span>{% endif %}
+    </h1>
+  </header>
+
+  <div class="dash-grid">
+    <section class="glass card-pad status-panel status-{{ shelter.status }}" data-reveal>
+      <p class="label">Account status</p>
+      <p class="status-big">{{ shelter.status|capitalize }}</p>
+      <p>{{ status_message }}</p>
+      {% if shelter.review_note and shelter.status in ("rejected", "suspended") %}
+        <p class="hint">Reason given: “{{ shelter.review_note }}”</p>
+      {% endif %}
+    </section>
+
+    {# Capacity: two taps to update. Works as plain forms; JavaScript makes it instant. #}
+    <section class="glass card-pad capacity" data-reveal style="--d:1" id="capacity">
+      <p class="label">Free spaces right now</p>
+      <div class="cap-row">
+        <form method="post" action="/dashboard/capacity" class="cap-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <button type="submit" name="change" value="-1" class="cap-btn" aria-label="One fewer free space">−</button>
+        </form>
+        <div class="cap-value" aria-live="polite">
+          <span id="cap-available">{{ shelter.capacity_available }}</span>
+          <small>of <span id="cap-total">{{ shelter.capacity_total }}</span></small>
+        </div>
+        <form method="post" action="/dashboard/capacity" class="cap-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <button type="submit" name="change" value="1" class="cap-btn" aria-label="One more free space">+</button>
+        </form>
+      </div>
+      <div class="cap-meter" aria-hidden="true">
+        <i id="cap-bar" style="--fill: {{ (shelter.capacity_available / shelter.capacity_total * 100) if shelter.capacity_total else 0 }}%"></i>
+      </div>
+      <p class="hint" id="cap-status">Rescuers with free space are alerted first.</p>
+
+      <details class="cap-total">
+        <summary>Change total spaces</summary>
+        <form method="post" action="/dashboard/capacity/total" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <label for="total" class="sr-only">Total spaces</label>
+          <input type="number" name="total" id="total" min="0" max="10000" required
+                 value="{{ shelter.capacity_total }}" inputmode="numeric">
+          <button type="submit" class="btn btn-glass btn-small">Save</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="glass card-pad" data-reveal style="--d:2">
+      <p class="label">Your profile</p>
+      <dl>
+        <dt>Animals</dt>
+        <dd>{% for a in shelter.species_accepted %}{{ animal_types.get(a, a) }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+        <dt>Travels</dt><dd>up to {{ shelter.service_radius_km|round|int }} km</dd>
+      </dl>
+    </section>
+
+    <section class="glass card-pad reports-soon" data-reveal style="--d:3">
+      <p class="label">Incoming reports</p>
+      <p>{% if shelter.status == "approved" %}Reports near you will appear here, most urgent first.
+         {% else %}Once approved, reports near you will appear here, most urgent first.{% endif %}</p>
+      <p class="hint">Coming in the next update.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/dashboard.js" defer></script>
+{% endblock %}

@@ -5,19 +5,18 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy import Connection, text
 
-from app.config import PROJECT_ROOT, Settings, get_settings
+from app.config import Settings, get_settings
 from app.db import get_conn
 from app.photos import MAX_UPLOAD_BYTES, PhotoError, clean_photo, save_photo
 from app.rate_limit import count_hit
 from app.schemas import ANIMAL_TYPES, CONDITIONS, FLAGS, ReportIn, friendly_errors
 from app.security import hash_token, new_tracking_token, private_hash
+from app.templating import templates
 
 router = APIRouter()
-templates = Jinja2Templates(directory=PROJECT_ROOT / "app" / "templates")
 IST = ZoneInfo("Asia/Kolkata")
 
 # What the reporter sees for each status, in plain words.

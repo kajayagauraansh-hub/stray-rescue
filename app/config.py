@@ -17,9 +17,14 @@ class Settings(BaseSettings):
     # Where uploaded photos are saved during local development.
     upload_dir: Path = PROJECT_ROOT / "uploads"
 
+    # Set to true in production (HTTPS), so the login cookie is never sent over plain HTTP.
+    cookie_secure: bool = False
+
     # Anti-spam limits.
     max_reports_per_ip_per_hour: int = 5
     max_reports_per_phone_per_day: int = 5
+    max_login_attempts_per_ip_per_hour: int = 20
+    max_shelter_signups_per_ip_per_day: int = 3
 
     @property
     def sqlalchemy_url(self) -> str:

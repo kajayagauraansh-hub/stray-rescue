@@ -267,13 +267,17 @@
     <p class="eyebrow">For shelters &amp; rescuers</p>
     <h2 class="display-2">Run a shelter or rescue team?</h2>
     <p class="lead">See urgent cases near you, with distance and reasons, and update your free
-      space in two taps. Sign-up opens soon.</p>
-    <span class="btn btn-glass is-disabled" aria-disabled="true">Shelter sign-up · coming soon</span>
+      space in two taps. Every shelter is verified before it sees any report.</p>
+    <div class="hero-actions">
+      <a href="/shelters/join" class="btn btn-primary">Apply to join</a>
+      <a href="/login" class="btn btn-glass">Shelter login</a>
+    </div>
   </div>
 </section>
 
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/map-picker.js" defer></script>
 <script src="/static/report.js" defer></script>
 {% endblock %}

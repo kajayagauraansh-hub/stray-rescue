@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Join as a shelter or rescuer · Stray Rescue{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal>For shelters &amp; rescuers</p>
+    <h1 class="display-2" data-reveal style="--d:1">Apply to <span class="hl hl-teal">join</span></h1>
+    <p class="lead" data-reveal style="--d:2">
+      We check every application before it can see any report, because exact animal locations
+      and reporters' phone numbers are shared with approved rescuers. Approval usually needs a
+      quick call or message from our team.
+    </p>
+  </header>
+
+  {% if errors %}
+  <div class="errors glass" role="alert" id="form-errors">
+    <p>Please fix the following:</p>
+    <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/shelters/join" id="join-form" class="report-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+    <fieldset class="panel glass" data-reveal>
+      <legend><span class="badge">1</span> Your organisation</legend>
+      <label for="name">Name</label>
+      <input type="text" name="name" id="name" maxlength="120" required value="{{ values.name }}"
+             placeholder="e.g. Paws & Care Shelter">
+
+      <p class="label">What are you?</p>
+      <div class="chips">
+        {% for key, label in org_types.items() %}
+        <label class="chip">
+          <input type="radio" name="org_type" value="{{ key }}" required
+                 {% if values.org_type == key %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+
+      <label for="registration_number">Registration number <span class="req">optional</span></label>
+      <input type="text" name="registration_number" id="registration_number" maxlength="100"
+             value="{{ values.registration_number }}" placeholder="e.g. AWBI recognition or trust registration">
+
+      <label for="website_or_social">Website or social media <span class="req">optional</span></label>
+      <input type="text" name="website_or_social" id="website_or_social" maxlength="300"
+             value="{{ values.website_or_social }}" placeholder="e.g. instagram.com/pawsandcare">
+
+      <label for="about">About your work <span class="req">optional</span></label>
+      <textarea name="about" id="about" rows="3" maxlength="1000"
+                placeholder="How long you've been rescuing, what you can handle…">{{ values.about }}</textarea>
+    </fieldset>
+
+    <fieldset class="panel glass" data-reveal>
+      <legend><span class="badge">2</span> Where you are</legend>
+      <label for="address">Address</label>
+      <input type="text" name="address" id="address" maxlength="300" required value="{{ values.address }}">
+
+      <button type="button" id="locate-btn" class="btn btn-glass btn-small">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="1.8"/></svg>
+        Use my current location
+      </button>
+      <p class="hint" id="locate-status">Or tap the map to pin your shelter's location.</p>
+      <div id="map" class="map" aria-label="Map: tap to set your location">
+        <span class="map-loading">Loading map…</span>
+      </div>
+      <input type="hidden" name="latitude" id="latitude" value="{{ values.latitude }}">
+      <input type="hidden" name="longitude" id="longitude" value="{{ values.longitude }}">
+
+      <label for="service_radius_km">How far can you travel to pick up an animal? (km)</label>
+      <input type="number" name="service_radius_km" id="service_radius_km" min="1" max="100" step="1"
+             required value="{{ values.service_radius_km }}" inputmode="numeric">
+    </fieldset>
+
+    <fieldset class="panel glass" data-reveal>
+      <legend><span class="badge">3</span> Animals and space</legend>
+      <p class="label">Which animals can you take?</p>
+      <div class="chips">
+        {% for key, label in animal_types.items() %}
+        <label class="chip chip-flag">
+          <input type="checkbox" name="species_accepted" value="{{ key }}"
+                 {% if key in values.species_accepted %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+
+      <div class="two-col">
+        <div>
+          <label for="capacity_total">Total spaces</label>
+          <input type="number" name="capacity_total" id="capacity_total" min="0" max="10000"
+                 required value="{{ values.capacity_total }}" inputmode="numeric">
+        </div>
+        <div>
+          <label for="capacity_available">Free right now</label>
+          <input type="number" name="capacity_available" id="capacity_available" min="0" max="10000"
+                 required value="{{ values.capacity_available }}" inputmode="numeric">
+        </div>
+      </div>
+      <p class="hint">You can change free spaces any time from your dashboard with two taps.</p>
+    </fieldset>
+
+    <fieldset class="panel glass" data-reveal>
+      <legend><span class="badge">4</span> Contact and login</legend>
+      <label for="contact_name">Contact person</label>
+      <input type="text" name="contact_name" id="contact_name" maxlength="120" required
+             autocomplete="name" value="{{ values.contact_name }}">
+
+      <label for="phone">Mobile number</label>
+      <input type="tel" name="phone" id="phone" inputmode="tel" autocomplete="tel" required
+             placeholder="10-digit mobile number" value="{{ values.phone }}">
+
+      <label for="email">Email (you'll log in with this)</label>
+      <input type="email" name="email" id="email" autocomplete="username" required maxlength="200"
+             value="{{ values.email }}">
+
+      <div class="two-col">
+        <div>
+          <label for="password">Password</label>
+          <input type="password" name="password" id="password" autocomplete="new-password"
+                 minlength="10" required>
+        </div>
+        <div>
+          <label for="password_confirm">Confirm password</label>
+          <input type="password" name="password_confirm" id="password_confirm"
+                 autocomplete="new-password" minlength="10" required>
+        </div>
+      </div>
+      <p class="hint">At least 10 characters. A short phrase is easier to remember than random letters.</p>
+    </fieldset>
+
+    <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Send application</button>
+    <p class="hint">Already applied? <a href="/login">Log in</a>.</p>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/map-picker.js" defer></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (document.getElementById("form-errors")) {
+      document.getElementById("form-errors").scrollIntoView({ block: "center" });
+    }
+    var picker = MapPicker.init({
+      map: "map", lat: "latitude", lng: "longitude",
+      status: "locate-status", locateBtn: "locate-btn",
+    });
+    document.getElementById("join-form").addEventListener("submit", function (e) {
+      if (!picker.hasPin()) {
+        e.preventDefault();
+        picker.demandPin("Please pin your location: tap the map or use your location.");
+      }
+    });
+  });
+</script>
+{% endblock %}

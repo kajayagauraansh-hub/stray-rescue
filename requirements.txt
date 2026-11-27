@@ -8,6 +8,10 @@ python-multipart==0.0.34   # lets FastAPI read form posts and file uploads
 SQLAlchemy==2.1.9
 psycopg[binary]==3.3.9     # Postgres driver
 
+# Logins
+argon2-cffi==25.1.0        # password hashing
+itsdangerous==2.2.0        # signs the session cookie
+
 # Photos and settings
 pillow==13.0.0
 pydantic-settings==2.16.3
