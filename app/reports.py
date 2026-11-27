@@ -30,11 +30,40 @@ STATUS_TEXT = {
     "expired": "We could not find a rescuer in time. Please also try local helplines.",
 }
 
+# The happy path a report moves along, shown as a tracker on the status page.
+TRACKER_STEPS = [
+    ("new", "Report received"),
+    ("notified", "Nearby rescuers alerted"),
+    ("accepted", "A rescuer accepted"),
+    ("handled", "Animal helped"),
+]
+
+
+def tracker_steps(status: str) -> list[tuple[str, str]]:
+    """Return (label, "done" | "current" | "todo") for each step.
+
+    Reports closed as false or expired left the happy path, so they get no tracker.
+    """
+    order = [key for key, _ in TRACKER_STEPS]
+    if status not in order:
+        return []
+    position = order.index(status)
+    steps = []
+    for i, (_, label) in enumerate(TRACKER_STEPS):
+        if i < position or status == "handled":
+            state = "done"
+        elif i == position:
+            state = "current"
+        else:
+            state = "todo"
+        steps.append((label, state))
+    return steps
+
 
 def render_form(request: Request, values: dict, errors: list[str], status_code: int = 200):
     return templates.TemplateResponse(
         request,
-        "report_form.html",
+        "home.html",
         {
             "animal_types": ANIMAL_TYPES,
             "conditions": CONDITIONS,
@@ -198,6 +227,7 @@ def report_status(request: Request, token: str, new: int = 0, conn: Connection =
             "animal_label": ANIMAL_TYPES.get(row.animal_type, row.animal_type),
             "condition_label": CONDITIONS.get(row.condition, row.condition),
             "status_text": STATUS_TEXT.get(row.status, row.status),
+            "steps": tracker_steps(row.status),
             "reported_at": row.created_at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST"),
             "is_new": bool(new),
             "status_url": str(request.url).split("?")[0],

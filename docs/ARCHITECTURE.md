@@ -14,7 +14,8 @@ distance and free capacity; one accepts; the reporter can follow the status.
 |---|---|---|
 | Backend | FastAPI, SQLAlchemy, Alembic, Pydantic | Standard Python web stack |
 | Database | Postgres + PostGIS on Supabase | Location queries ("shelters within 5 km"); plain Postgres access, no Supabase-specific libraries, so we can move later |
-| Frontend | Server-rendered Jinja2 pages + HTMX + a little JS; Leaflet + OpenStreetMap for the map pin | Small pages for low data, no build step, all Python |
+| Frontend | Server-rendered Jinja2 pages + a little JS; Leaflet + OpenStreetMap for the map pin (loaded only near the form). One scrolling page (Home, How it works, Report, Mission, Shelters) with liquid-glass panels, 3D tilt and scroll animations; an automatic "lite mode" drops the effects on slow or data-saver connections | No build step, all Python; rich design without hurting low-data users |
+| Artwork | Higgsfield-generated images, added once credits are available (CSS/SVG stand-ins until then) | Distinctive visuals |
 | Photos | Resized in the browser (~200 KB) before upload; EXIF metadata stripped on the server | Low data use; EXIF can contain GPS |
 | Notifications | Email + WhatsApp click-to-chat (`wa.me`) links | Free, no approvals. WhatsApp Business API / SMS (DLT) later |
 | Escalation | Background job every minute | Escalation logic is a plain, testable function |

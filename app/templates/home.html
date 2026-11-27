@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}Stray Rescue · Help an animal in need{% endblock %}
+
+{% block nav %}
+<nav class="nav glass" aria-label="Main">
+  <a href="#home" class="brand" aria-label="Stray Rescue home">
+    <svg class="paw-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#paw"/></svg>
+    <span class="brand-text">Stray Rescue</span>
+  </a>
+  <div class="nav-links">
+    <a href="#how">How it works</a>
+    <a href="#report">Report</a>
+    <a href="#mission">Mission</a>
+    <a href="#shelters">Shelters</a>
+  </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+
+{# ================= HOME ================= #}
+<section id="home" class="hero section">
+  <div class="hero-copy">
+    <p class="eyebrow" data-reveal>For India's street animals</p>
+    <h1 class="display" data-reveal style="--d:1">
+      Saw an animal <span class="hl hl-pink">in pain?</span>
+      Get a <span class="hl hl-gold">rescuer</span> on the way.
+    </h1>
+    <p class="lead" data-reveal style="--d:2">
+      One photo and a pin on the map. We alert verified shelters near you,
+      most urgent cases first, and you can follow what happens next.
+    </p>
+    <div class="hero-actions" data-reveal style="--d:3">
+      <a href="#report" class="btn btn-primary">Report an animal</a>
+      <a href="#how" class="btn btn-glass">How it works</a>
+    </div>
+  </div>
+
+  {# A floating stack of glass cards that previews the app. Tilts with the pointer. #}
+  <div class="scene" data-tilt aria-hidden="true">
+    <div class="card-stack">
+      <div class="float-card glass c-back">
+        <span class="pill pill-teal">Accepted</span>
+        <p class="fc-title">Paws &amp; Care Shelter</p>
+        <p class="fc-sub">On the way · 1.2 km</p>
+      </div>
+      <div class="float-card glass c-mid">
+        <span class="pill pill-gold">Rescuers alerted</span>
+        <p class="fc-title">3 shelters within 5 km</p>
+        <div class="bars"><i style="--w:90%"></i><i style="--w:64%"></i><i style="--w:40%"></i></div>
+      </div>
+      <div class="float-card glass c-front">
+        <div class="fc-row">
+          <span class="pill pill-pink">Urgent · 75</span>
+          <span class="fc-time">just now</span>
+        </div>
+        <div class="fc-photo" data-art="hero-animal">
+          <svg viewBox="0 0 24 24"><use href="#paw"/></svg>
+        </div>
+        <p class="fc-title">Injured dog</p>
+        <ul class="reasons">
+          <li>Injured <b>+40</b></li>
+          <li>Bleeding <b>+20</b></li>
+          <li>Hit by vehicle <b>+15</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <a href="#how" class="scroll-cue" aria-label="Scroll to how it works"><span></span></a>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    {% for _ in range(2) %}
+    <span>Injured</span><i>✦</i><span>Sick</span><i>✦</i><span>Abandoned</span><i>✦</i>
+    <span>Mother with puppies</span><i>✦</i><span>Hit by a vehicle</span><i>✦</i>
+    <span>Can't walk</span><i>✦</i><span>In danger</span><i>✦</i>
+    {% endfor %}
+  </div>
+</div>
+
+{# ================= HOW IT WORKS ================= #}
+<section id="how" class="section">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal>How it works</p>
+    <h2 class="display-2" data-reveal style="--d:1">From a photo to a rescue, <span class="hl hl-teal">step by step</span></h2>
+  </header>
+
+  <ol class="timeline">
+    <li class="step glass" data-reveal data-tilt>
+      <span class="step-num">01</span>
+      <h3>Snap and pin</h3>
+      <p>Take a photo and drop a pin where the animal is. No account needed.</p>
+    </li>
+    <li class="step glass" data-reveal data-tilt style="--d:1">
+      <span class="step-num">02</span>
+      <h3>Clear, fair triage</h3>
+      <p>Simple rules score how urgent the case is, and every score shows its reasons.</p>
+    </li>
+    <li class="step glass" data-reveal data-tilt style="--d:2">
+      <span class="step-num">03</span>
+      <h3>Nearby rescuers alerted</h3>
+      <p>Verified shelters close by, with space free, hear first. If nobody answers, we search wider.</p>
+    </li>
+    <li class="step glass" data-reveal data-tilt style="--d:3">
+      <span class="step-num">04</span>
+      <h3>Follow your report</h3>
+      <p>You get a private link to see when a rescuer accepts and when the animal is helped.</p>
+    </li>
+  </ol>
+</section>
+
+{# ================= REPORT ================= #}
+<section id="report" class="section" {% if errors %}data-has-errors{% endif %}>
+  <header class="section-head">
+    <p class="eyebrow" data-reveal>Report an animal</p>
+    <h2 class="display-2" data-reveal style="--d:1">Tell us <span class="hl hl-pink">what you see</span></h2>
+  </header>
+
+  <div class="report-wrap">
+    <aside class="notice glass" data-reveal>
+      <span class="notice-icon" aria-hidden="true">!</span>
+      <p><strong>Please read:</strong> under India's Animal Birth Control Rules 2023, healthy
+        community dogs are sterilised, vaccinated and returned to their own area. Please
+        report only animals that are <strong>injured, sick, abandoned or vulnerable</strong>,
+        not healthy, settled street dogs.</p>
+    </aside>
+
+    {% if errors %}
+    <div class="errors glass" role="alert" id="form-errors">
+      <p>Please fix the following:</p>
+      <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      <p class="hint">For your safety, browsers clear the photo after an error, so please choose it again.</p>
+    </div>
+    {% endif %}
+
+    <form method="post" action="/report#report" enctype="multipart/form-data" id="report-form" class="report-form">
+
+      <fieldset class="panel glass" data-reveal>
+        <legend><span class="badge">1</span> Photo <span class="req">required</span></legend>
+        <label class="dropzone" id="dropzone">
+          <input type="file" name="photo" id="photo" accept="image/*" capture="environment" required>
+          <img id="photo-preview" alt="Your photo" hidden>
+          <span class="dz-empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            <b>Tap to take or choose a photo</b>
+            <small>Shrunk on your phone before sending, to save data</small>
+          </span>
+        </label>
+      </fieldset>
+
+      <fieldset class="panel glass" data-reveal>
+        <legend><span class="badge">2</span> Location <span class="req">required</span></legend>
+        <button type="button" id="locate-btn" class="btn btn-glass btn-small">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="1.8"/></svg>
+          Use my current location
+        </button>
+        <p class="hint" id="locate-status">Or tap the map to place the pin where the animal is.</p>
+        <div id="map" class="map" aria-label="Map: tap to set the animal's location">
+          <span class="map-loading">Loading map…</span>
+        </div>
+        <input type="hidden" name="latitude" id="latitude" value="{{ values.latitude }}">
+        <input type="hidden" name="longitude" id="longitude" value="{{ values.longitude }}">
+        <input type="hidden" name="location_accuracy_m" id="accuracy" value="{{ values.location_accuracy_m }}">
+        <label for="landmark">Nearby landmark <span class="req">optional</span></label>
+        <input type="text" name="landmark" id="landmark" maxlength="200"
+               placeholder="e.g. Behind the bus stop near City Hospital" value="{{ values.landmark }}">
+      </fieldset>
+
+      <fieldset class="panel glass" data-reveal>
+        <legend><span class="badge">3</span> The animal</legend>
+
+        <p class="label">Type of animal</p>
+        <div class="chips">
+          {% for key, label in animal_types.items() %}
+          <label class="chip">
+            <input type="radio" name="animal_type" value="{{ key }}" required
+                   {% if values.animal_type == key %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <p class="label">Condition</p>
+        <div class="chips">
+          {% for key, label in conditions.items() %}
+          <label class="chip chip-{{ key }}">
+            <input type="radio" name="condition" value="{{ key }}" required
+                   {% if values.condition == key %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <p class="label">Tick any that apply</p>
+        <div class="chips">
+          {% for key, label in flags.items() %}
+          <label class="chip chip-flag">
+            <input type="checkbox" name="flags" value="{{ key }}"
+                   {% if key in values.flags %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <label for="description">Short description</label>
+        <textarea name="description" id="description" rows="3" minlength="5" maxlength="1000" required
+                  placeholder="What do you see? e.g. Brown dog limping, wound on back leg">{{ values.description }}</textarea>
+      </fieldset>
+
+      <fieldset class="panel glass" data-reveal>
+        <legend><span class="badge">4</span> Your phone <span class="req">optional</span></legend>
+        <input type="tel" name="phone" id="phone" inputmode="tel" autocomplete="tel"
+               placeholder="10-digit mobile number" value="{{ values.phone }}" aria-label="Phone number">
+        <p class="hint">Only the rescuer who accepts your report will see it, so they can
+          call you for directions. It is never shown publicly.</p>
+      </fieldset>
+
+      {# Honeypot: hidden from people, but bots often fill every field. #}
+      <div class="hp" aria-hidden="true">
+        <label for="website">Leave this empty</label>
+        <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Send report</button>
+    </form>
+  </div>
+</section>
+
+{# ================= MISSION ================= #}
+<section id="mission" class="section">
+  <header class="section-head">
+    <p class="eyebrow" data-reveal>Our mission</p>
+    <h2 class="display-2" data-reveal style="--d:1">No animal in pain <span class="hl hl-gold">lost in a group chat</span></h2>
+    <p class="lead" data-reveal style="--d:2">
+      Today, reports of hurt animals are shared in crowded WhatsApp groups and often missed.
+      Shelters can't see which cases are most urgent or who has space. We want every call for
+      help to reach the right rescuer, fast.
+    </p>
+  </header>
+
+  <div class="values">
+    <article class="value glass v-pink" data-reveal data-tilt>
+      <h3>Verified rescuers only</h3>
+      <p>Shelters are checked and approved before they see any report.</p>
+    </article>
+    <article class="value glass v-teal" data-reveal data-tilt style="--d:1">
+      <h3>Privacy first</h3>
+      <p>Your number is never public. Exact locations go only to approved rescuers.</p>
+    </article>
+    <article class="value glass v-gold" data-reveal data-tilt style="--d:2">
+      <h3>Fair, open triage</h3>
+      <p>Simple rules decide urgency, and every score shows the reasons behind it.</p>
+    </article>
+    <article class="value glass v-blue" data-reveal data-tilt style="--d:3">
+      <h3>Community dogs stay home</h3>
+      <p>We follow the ABC Rules 2023. Healthy street dogs belong in their own area.</p>
+    </article>
+  </div>
+</section>
+
+{# ================= SHELTERS ================= #}
+<section id="shelters" class="section">
+  <div class="cta glass" data-reveal data-tilt>
+    <p class="eyebrow">For shelters &amp; rescuers</p>
+    <h2 class="display-2">Run a shelter or rescue team?</h2>
+    <p class="lead">See urgent cases near you, with distance and reasons, and update your free
+      space in two taps. Sign-up opens soon.</p>
+    <span class="btn btn-glass is-disabled" aria-disabled="true">Shelter sign-up · coming soon</span>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/report.js" defer></script>
+{% endblock %}

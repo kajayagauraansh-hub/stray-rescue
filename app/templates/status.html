@@ -3,26 +3,58 @@
 {% block title %}Report status · Stray Rescue{% endblock %}
 
 {% block content %}
-{% if is_new %}
-<div class="success" role="status">
-  <h1>Thank you, your report was sent</h1>
-  <p><strong>Save this page's link</strong> (bookmark it or copy it). It is the only way to
-    check on your report, and anyone with the link can see this status page.</p>
-  <p class="link-box"><code id="status-url">{{ status_url }}</code></p>
+<div class="status-wrap">
+
+  {% if is_new %}
+  <section class="success-card glass" role="status" data-reveal>
+    <p class="eyebrow">Report sent</p>
+    <h1 class="display-2">Thank you for <span class="hl hl-teal">speaking up</span></h1>
+    <p><strong>Save this page's link</strong> (bookmark it or copy it). It is the only way to
+      check on your report, and anyone with the link can see this status page.</p>
+    <div class="link-box">
+      <code id="status-url">{{ status_url }}</code>
+      <button type="button" class="btn btn-glass btn-small" id="copy-btn">Copy</button>
+    </div>
+  </section>
+  {% else %}
+  <h1 class="display-2" data-reveal>Report status</h1>
+  {% endif %}
+
+  <section class="status-card glass" data-reveal style="--d:1">
+    <p class="status-text">{{ status_text }}</p>
+
+    {% if steps %}
+    <ol class="tracker">
+      {% for label, state in steps %}
+      <li class="{{ state }}">{{ label }}</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+
+    <dl>
+      <dt>Animal</dt><dd>{{ animal_label }}</dd>
+      <dt>Condition</dt><dd>{{ condition_label }}</dd>
+      {% if report.area_label %}<dt>Landmark</dt><dd>{{ report.area_label }}</dd>{% endif %}
+      <dt>Reported</dt><dd>{{ reported_at }}</dd>
+    </dl>
+  </section>
+
+  <p class="hint">Refresh this page to see updates. <a href="/">Back to home</a></p>
 </div>
-{% else %}
-<h1>Report status</h1>
-{% endif %}
+{% endblock %}
 
-<section class="status-card">
-  <p class="status status-{{ report.status }}">{{ status_text }}</p>
-  <dl>
-    <dt>Animal</dt><dd>{{ animal_label }}</dd>
-    <dt>Condition</dt><dd>{{ condition_label }}</dd>
-    {% if report.area_label %}<dt>Landmark</dt><dd>{{ report.area_label }}</dd>{% endif %}
-    <dt>Reported</dt><dd>{{ reported_at }}</dd>
-  </dl>
-</section>
-
-<p class="hint">Refresh this page to see updates.</p>
+{% block scripts %}
+<script>
+  // Copy the private status link to the clipboard.
+  (function () {
+    var btn = document.getElementById("copy-btn");
+    if (!btn || !navigator.clipboard) return;
+    btn.addEventListener("click", function () {
+      navigator.clipboard.writeText(document.getElementById("status-url").textContent).then(function () {
+        btn.textContent = "Copied!";
+        setTimeout(function () { btn.textContent = "Copy"; }, 2000);
+      });
+    });
+  })();
+</script>
 {% endblock %}

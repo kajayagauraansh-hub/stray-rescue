@@ -92,3 +92,21 @@ def test_tracking_tokens_are_unique_and_hashed():
 def test_private_hash_is_stable_and_hides_value():
     assert private_hash("phone:+919876543210") == private_hash("phone:+919876543210")
     assert "9876543210" not in private_hash("phone:+919876543210")
+
+
+# ---------- Status tracker ----------
+
+def test_tracker_marks_earlier_steps_done():
+    from app.reports import tracker_steps
+    states = [state for _, state in tracker_steps("notified")]
+    assert states == ["done", "current", "todo", "todo"]
+
+
+def test_tracker_all_done_when_handled():
+    from app.reports import tracker_steps
+    assert all(state == "done" for _, state in tracker_steps("handled"))
+
+
+def test_no_tracker_for_closed_reports():
+    from app.reports import tracker_steps
+    assert tracker_steps("false") == []
