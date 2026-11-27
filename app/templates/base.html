@@ -27,7 +27,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v={{ static_version }}">
+  <link rel="stylesheet" href="/static/style.css?v={{ static_version() }}">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -73,8 +73,8 @@
     </symbol>
   </svg>
 
-  <script src="/static/site.js?v={{ static_version }}" defer></script>
-  <script src="/static/translate.js?v={{ static_version }}" defer></script>
+  <script src="/static/site.js?v={{ static_version() }}" defer></script>
+  <script src="/static/translate.js?v={{ static_version() }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

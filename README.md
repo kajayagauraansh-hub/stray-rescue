@@ -140,8 +140,9 @@ A **🌐 language picker** in the top bar of every page offers English, हि�
 தமிழ், ગુજરાતી, اردو, ಕನ್ನಡ, ଓଡ଼ିଆ, മലയാളം, ਪੰਜਾਬੀ and অসমীয়া (each in its own script, so people can
 find theirs). It uses Google's free website translator ([`app/static/translate.js`](app/static/translate.js)):
 
-- Picking a language saves the choice (Google's `googtrans` cookie) and reloads the page translated.
-  Later pages stay in that language; picking English turns it off.
+- Picking a language saves the choice in the browser and reloads the page translated. Later
+  pages stay in that language. Picking English turns it off completely: Google's script isn't
+  loaded at all, so leftover Google cookies (which Safari can keep) can't keep a page translated.
 - Reporters can **write their description in any language**. Shelters can switch their dashboard
   to their own language to read it.
 - A note in the footer says the translation is automatic and the English version is the official one.
@@ -187,7 +188,7 @@ find theirs). It uses Google's free website translator ([`app/static/translate.j
 | Auth | Argon2 (`argon2-cffi`), signed session cookie (`itsdangerous`) |
 | Photos | Pillow (resize, strip metadata) |
 | Translation | Google's website translator, loaded only when someone picks a language |
-| Tests | pytest, 80 tests, against the real database inside rolled-back transactions |
+| Tests | pytest, 81 tests, against the real database inside rolled-back transactions |
 
 No JavaScript build step. The map library only downloads when you scroll near the form.
 
@@ -258,7 +259,7 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 .venv/bin/python -m pytest
 ```
 
-- **80 tests:** triage rules with worked examples, form validation, photo cleaning, logins and
+- **81 tests:** triage rules with worked examples, form validation, photo cleaning, logins and
   CSRF, shelter signup and approval, capacity, who-sees-what, alerting and ranking,
   escalation timing, accept races, fake-report rule, and email contents.
 - **Database tests use the real database but leave nothing behind:** each one runs inside a

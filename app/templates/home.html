@@ -293,6 +293,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/map-picker.js?v={{ static_version }}" defer></script>
-<script src="/static/report.js?v={{ static_version }}" defer></script>
+<script src="/static/map-picker.js?v={{ static_version() }}" defer></script>
+<script src="/static/report.js?v={{ static_version() }}" defer></script>
 {% endblock %}

@@ -11,6 +11,14 @@ templates = Jinja2Templates(directory=PROJECT_ROOT / "app" / "templates")
 templates.env.globals["csrf_token"] = csrf_token
 
 # Added to CSS/JS links (?v=...) so browsers fetch fresh copies after the files
-# change, instead of using an old cached version. Based on the newest file's time.
-_static = PROJECT_ROOT / "app" / "static"
-templates.env.globals["static_version"] = int(max(f.stat().st_mtime for f in _static.iterdir() if f.is_file()))
+# change, instead of using an old cached version. Based on the newest file's time,
+# checked on each page load (only a handful of files) so it's right even when the
+# server wasn't restarted after a CSS/JS change.
+_STATIC = PROJECT_ROOT / "app" / "static"
+
+
+def static_version() -> int:
+    return int(max(f.stat().st_mtime for f in _STATIC.iterdir() if f.is_file()))
+
+
+templates.env.globals["static_version"] = static_version

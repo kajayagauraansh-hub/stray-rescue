@@ -139,7 +139,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/map-picker.js?v={{ static_version }}" defer></script>
+<script src="/static/map-picker.js?v={{ static_version() }}" defer></script>
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     if (document.getElementById("form-errors")) {

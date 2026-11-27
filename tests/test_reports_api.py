@@ -131,3 +131,10 @@ def test_language_picker_loads_nothing_from_google_by_default(client):
     page = client.get("/").text
     assert 'class="lang-select"' in page and "हिन्दी" in page
     assert "translate.google.com" not in page   # only loaded by translate.js after someone picks a language
+
+
+def test_css_and_js_links_carry_a_version(client):
+    """So browsers fetch fresh copies after an update instead of stale cached ones."""
+    page = client.get("/").text
+    links = re.findall(r'/static/[\w.-]+\.(?:css|js)(\?v=\d+)?"', page)
+    assert links and all(version for version in links)
