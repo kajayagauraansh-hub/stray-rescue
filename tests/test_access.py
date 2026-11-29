@@ -44,6 +44,15 @@ def test_key_is_removed_but_other_parts_of_the_address_stay(gated):
     assert resp.headers["location"] == "/login?next=x"
 
 
+def test_key_with_plus_sign_works_typed_or_encoded(monkeypatch):
+    settings = Settings(access_key="ab+cd/ef=")
+    monkeypatch.setattr(access, "get_settings", lambda: settings)
+    with TestClient(app) as c:
+        for raw in ("ab+cd/ef=", "ab%2Bcd%2Fef%3D"):       # as typed, and properly encoded
+            resp = c.get(f"/?key={raw}", follow_redirects=False)
+            assert resp.status_code == 303, raw
+
+
 def test_styles_and_health_check_stay_open(gated):
     assert gated.get("/healthz").json() == {"ok": True}
     assert gated.get("/static/style.css").status_code == 200

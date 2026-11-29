@@ -60,8 +60,10 @@ class AccessGate(BaseHTTPMiddleware):
             return await call_next(request)
 
         # 1. Opened with the secret link: hand out the pass, then reload without the key.
+        # In a web address "+" means a space, so a generated key like "ab+cd=" arrives as
+        # "ab cd=" unless it was encoded. Keys never contain spaces, so turn them back.
         given = request.query_params.get("key")
-        if given is not None and _same(given, key):
+        if given is not None and _same(given.replace(" ", "+"), key):
             clean = request.url.remove_query_params("key")
             target = clean.path + (f"?{clean.query}" if clean.query else "")
             response = RedirectResponse(target, status_code=303)
