@@ -52,7 +52,8 @@ def test_valid_report_is_saved_and_trackable(client, db_conn):
     assert row.reporter_phone == "+919876543210"
     assert row.status == "new"
     assert abs(row.lat - 15.5) < 1e-6 and abs(row.lng - 88.5) < 1e-6
-    assert (client.upload_dir / row.photo_path).exists()
+    saved = db_conn.execute(text("select data from photos where name = :name"), {"name": row.photo_path}).scalar_one()
+    assert bytes(saved[:2]) == b"\xff\xd8"           # the photo is stored, as a JPEG
 
     # An event was logged, and it does not contain the phone number.
     events = db_conn.execute(

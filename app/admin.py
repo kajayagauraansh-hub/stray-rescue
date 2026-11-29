@@ -5,12 +5,13 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import Connection, text
 
 from app.auth import CurrentUser, require_admin, verify_csrf
 from app.config import Settings, get_settings
 from app.db import get_conn
+from app.photos import load_photo
 from app.schemas import ANIMAL_TYPES, CONDITIONS, ORG_TYPES
 from app.triage import format_minutes, score_report
 from app.templating import templates
@@ -102,10 +103,10 @@ def admin_report_photo(
     photo_path = conn.execute(
         text("select photo_path from reports where id = :id"), {"id": report_id}
     ).scalar_one_or_none()
-    path = settings.upload_dir / photo_path if photo_path else None
-    if path is None or not path.is_file():
+    jpeg = load_photo(conn, photo_path, settings.upload_dir)
+    if jpeg is None:
         raise HTTPException(404, "Photo not found.")
-    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/shelters/{shelter_id}/decision", dependencies=[Depends(verify_csrf)])

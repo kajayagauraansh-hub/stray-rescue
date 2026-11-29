@@ -203,7 +203,7 @@ find theirs). It uses Google's free website translator ([`app/static/translate.j
 | Auth | Argon2 (`argon2-cffi`), signed session cookie (`itsdangerous`) |
 | Photos | Pillow (resize, strip metadata) |
 | Translation | Google's website translator, loaded only when someone picks a language |
-| Tests | pytest, 88 tests, against the real database inside rolled-back transactions |
+| Tests | pytest, 93 tests, against the real database inside rolled-back transactions |
 
 No JavaScript build step. The map library only downloads when you scroll near the form.
 
@@ -251,7 +251,8 @@ Open http://localhost:8000.
 
    Both values are in Supabase under **Connect → Session pooler**. The password stays on your
    computer; Supabase only receives a one-way verifier.
-4. Run `003_app_role.sql`, `004_triage_scores.sql`, `005_notifications.sql` and `006_phone_codes.sql`.
+4. Run `003_app_role.sql`, `004_triage_scores.sql`, `005_notifications.sql`, `006_phone_codes.sql`
+   and `007_photos.sql`.
 5. Check it works: `.venv/bin/python -m pytest` should pass.
 
 ## Email alerts
@@ -284,6 +285,33 @@ from a Gmail account (free, about 500 emails a day, fine for a demo or pilot):
 For a public launch, use a proper email service with your own domain (e.g. Brevo, Amazon SES or
 Resend); only the four settings above change.
 
+## Share a private demo online
+
+The app can run on [Render](https://render.com) (free plan) as an **invite-only demo**: only
+people with the secret link can open it, every page shows a "Private demo · not for real
+emergencies" banner, and search engines are asked not to list it. This is turned on by the
+`ACCESS_KEY` setting ([`app/access.py`](app/access.py)).
+
+1. Sign up at render.com with your GitHub account, and let it see the `stray-rescue` repo.
+2. In Render, choose **New → Blueprint**, pick the repo. It reads [`render.yaml`](render.yaml).
+3. Render asks for the settings it can't make up: paste `DATABASE_URL` from your `.env`. Leave
+   `PUBLIC_BASE_URL` and the email settings empty for now. `SECRET_KEY` and `ACCESS_KEY` are
+   generated for you.
+4. Click **Apply** and wait for the first deploy (a few minutes).
+5. Find your link: open the service → **Environment**, copy `ACCESS_KEY`, and share
+   `https://<your-service>.onrender.com/?key=<ACCESS_KEY>`.
+6. Set `PUBLIC_BASE_URL` to `https://<your-service>.onrender.com` so email links point there.
+
+Good to know:
+
+- Anyone with the link can get in, so share it only with people you trust. To lock everyone
+  out, change `ACCESS_KEY` in Render; old links and passes stop working at once.
+- On the free plan the app sleeps after about 15 minutes without visitors; the next visit
+  takes up to a minute to wake it, and escalation timers pause while it sleeps.
+- The online demo uses the **same database** as your computer. Reports made in one show up in
+  the other.
+- Phone codes are still in test mode: they're printed in Render's **Logs** tab, not texted.
+
 ## Configuration
 
 Set in `.env` (see [`.env.example`](.env.example)). Only the first two are required.
@@ -293,6 +321,7 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 | `DATABASE_URL` | — | Postgres connection (session pooler, `stray_app` login) |
 | `SECRET_KEY` | — | Signs login cookies; keys the IP/phone hashes |
 | `COOKIE_SECURE` | `false` | Set `true` once served over HTTPS |
+| `ACCESS_KEY` | empty | Invite-only demo: only `/?key=<this>` gets in. Empty = open site |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | empty | Real email. Empty `SMTP_HOST` = print emails to the log |
 | `PUBLIC_BASE_URL` | `http://localhost:8000` | Used for links in emails |
 | `ESCALATION_RADII_KM` | `[5, 10, 25]` | Search radii, tried in order |
@@ -310,9 +339,10 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 .venv/bin/python -m pytest
 ```
 
-- **88 tests:** triage rules with worked examples, form validation, photo cleaning, phone codes,
+- **93 tests:** triage rules with worked examples, form validation, photo cleaning, phone codes,
   logins and CSRF, shelter signup and approval, capacity, who-sees-what, alerting and ranking,
-  escalation timing, accept races, fake-report rule, email contents, and hand-written translations.
+  escalation timing, accept races, fake-report rule, email contents, hand-written translations,
+  and the invite-only demo gate.
 - **Database tests use the real database but leave nothing behind:** each one runs inside a
   transaction that is rolled back. They place their test shelters and reports in the Bay of
   Bengal, so real data never affects the results.
@@ -323,10 +353,11 @@ Set in `.env` (see [`.env.example`](.env.example)). Only the first two are requi
 ```
 app/
   main.py            app setup: sessions, routes, error pages, background jobs
+  access.py          invite-only demo mode (ACCESS_KEY)
   config.py          settings from .env
   reports.py         public report form, saving, status page
   schemas.py         form validation and friendly error messages
-  photos.py          photo checks, resizing, metadata stripping
+  photos.py          photo checks, resizing, metadata stripping, saving in the database
   triage.py          ★ urgency rules and scoring
   dispatch.py        ★ who to alert, ranking, escalation
   responses.py       accept / decline / fake / handled
@@ -375,7 +406,8 @@ before they are used for training.
 - [ ] HTTPS hosting, with `COOKIE_SECURE=true`
 - [x] Real email sending (Gmail, see [Email alerts](#email-alerts))
 - [ ] An email service with our own domain, and checks that alerts actually arrive
-- [ ] Photos stored in object storage (e.g. Supabase Storage) instead of the server's disk
+- [x] Photos kept in the database instead of the server's disk (survives restarts)
+- [ ] For a large launch, move photos to object storage (e.g. Supabase Storage)
 - [ ] Data retention: delete or anonymise phone numbers and photos after a set time
 - [ ] Database backups, error monitoring, and an alert if the background job stops
 - [ ] Admin tools to close or reassign stuck reports (today admins can see them, not act on them)

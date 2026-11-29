@@ -39,6 +39,9 @@
     <span class="paws"></span>
   </div>
   <div class="scroll-progress" aria-hidden="true"></div>
+  {% if demo_mode() %}
+  <p class="demo-banner" role="note">Private demo · not for real emergencies. For an animal in danger now, call a local helpline.</p>
+  {% endif %}
 
   {% block nav %}
   <nav class="nav glass" aria-label="Main">

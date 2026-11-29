@@ -1061,3 +1061,12 @@ select {
 body { top: 0 !important; }
 .goog-text-highlight { background: none !important; box-shadow: none !important; }
 font { background: none !important; box-shadow: none !important; }   /* wrapper tags it inserts */
+
+/* Private demo banner (only when ACCESS_KEY is set) */
+.demo-banner {
+  position: fixed; bottom: 10px; left: 50%; translate: -50% 0; z-index: 45;
+  width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 6px 14px;
+  border-radius: 999px; background: rgb(22 12 51 / 0.88); color: var(--text);
+  border: 1px solid rgb(255 255 255 / 0.2); font-size: 0.8rem; text-align: center;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none;
+}

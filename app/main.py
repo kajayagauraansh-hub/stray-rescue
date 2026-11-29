@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.access import AccessGate
 from app.accounts import router as accounts_router
 from app.admin import router as admin_router
 from app.auth import LoginRequired
@@ -52,10 +53,20 @@ app.add_middleware(
     https_only=settings.cookie_secure,
 )
 
+# Private demo mode (ACCESS_KEY): only visitors with the secret link get in. See access.py.
+app.add_middleware(AccessGate)
+
 # CSS and JavaScript. Uploaded photos are deliberately NOT served publicly.
 app.mount("/static", StaticFiles(directory=PROJECT_ROOT / "app" / "static"), name="static")
 
 app.include_router(reports_router)
+
+
+@app.get("/healthz")
+def healthz():
+    """For the hosting service to check the app is up."""
+    return {"ok": True}
+
 app.include_router(phone_router)
 app.include_router(accounts_router)
 app.include_router(shelters_router)

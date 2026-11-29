@@ -16,11 +16,15 @@ class Settings(BaseSettings):
     database_url: str = Field(repr=False)
     secret_key: str = Field(repr=False)
 
-    # Where uploaded photos are saved during local development.
+    # Where photos were saved before they moved into the database (migration 007).
     upload_dir: Path = PROJECT_ROOT / "uploads"
 
     # Set to true in production (HTTPS), so the login cookie is never sent over plain HTTP.
     cookie_secure: bool = False
+
+    # Private demo: when set, only visitors who opened /?key=<this> can use the site
+    # (see access.py), and every page shows a "private demo" banner. Empty = open site.
+    access_key: str = Field(default="", repr=False)
 
     # Anti-spam limits.
     max_reports_per_ip_per_hour: int = 5

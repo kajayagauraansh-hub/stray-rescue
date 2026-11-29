@@ -168,67 +168,62 @@ async def submit_report(
         )
 
     # 4. Save the photo, then the report and an event, in one transaction.
-    photo_name = save_photo(jpeg, settings.upload_dir)
+    photo_name = save_photo(conn, jpeg)
     token = new_tracking_token()
-    try:
-        report_id = conn.execute(
-            text("""
-                insert into reports (
-                    tracking_token_hash, animal_type, condition, description, flags,
-                    photo_path, location, location_accuracy_m, area_label,
-                    reporter_phone, reporter_ip_hash
-                ) values (
-                    :token_hash, :animal_type, :condition, :description, cast(:flags as jsonb),
-                    :photo_path,
-                    cast(extensions.st_setsrid(extensions.st_makepoint(:lng, :lat), 4326)
-                         as extensions.geography),
-                    :accuracy, :landmark, :phone, :ip_hash
-                )
-                returning id
-            """),
-            {
-                "token_hash": hash_token(token),
+    report_id = conn.execute(
+        text("""
+            insert into reports (
+                tracking_token_hash, animal_type, condition, description, flags,
+                photo_path, location, location_accuracy_m, area_label,
+                reporter_phone, reporter_ip_hash
+            ) values (
+                :token_hash, :animal_type, :condition, :description, cast(:flags as jsonb),
+                :photo_path,
+                cast(extensions.st_setsrid(extensions.st_makepoint(:lng, :lat), 4326)
+                     as extensions.geography),
+                :accuracy, :landmark, :phone, :ip_hash
+            )
+            returning id
+        """),
+        {
+            "token_hash": hash_token(token),
+            "animal_type": report.animal_type,
+            "condition": report.condition,
+            "description": report.description,
+            "flags": json.dumps(report.flags),
+            "photo_path": photo_name,
+            "lng": report.longitude,
+            "lat": report.latitude,
+            "accuracy": report.location_accuracy_m,
+            "landmark": report.landmark,
+            "phone": report.phone,
+            "ip_hash": ip_hash,
+        },
+    ).scalar_one()
+
+    # Log what was reported (without the phone number) for later analysis.
+    conn.execute(
+        text("""
+            insert into events (report_id, actor_type, event_type, data)
+            values (:report_id, 'reporter', 'report_created', cast(:data as jsonb))
+        """),
+        {
+            "report_id": report_id,
+            "data": json.dumps({
                 "animal_type": report.animal_type,
                 "condition": report.condition,
-                "description": report.description,
-                "flags": json.dumps(report.flags),
-                "photo_path": photo_name,
-                "lng": report.longitude,
-                "lat": report.latitude,
-                "accuracy": report.location_accuracy_m,
-                "landmark": report.landmark,
-                "phone": report.phone,
-                "ip_hash": ip_hash,
-            },
-        ).scalar_one()
+                "flags": report.flags,
+                "description_length": len(report.description),
+                "location_accuracy_m": report.location_accuracy_m,
+            }),
+        },
+    )
 
-        # Log what was reported (without the phone number) for later analysis.
-        conn.execute(
-            text("""
-                insert into events (report_id, actor_type, event_type, data)
-                values (:report_id, 'reporter', 'report_created', cast(:data as jsonb))
-            """),
-            {
-                "report_id": report_id,
-                "data": json.dumps({
-                    "animal_type": report.animal_type,
-                    "condition": report.condition,
-                    "flags": report.flags,
-                    "description_length": len(report.description),
-                    "location_accuracy_m": report.location_accuracy_m,
-                }),
-            },
-        )
-
-        # Score how urgent it is (the reasons are saved with the score),
-        # then alert nearby shelters. Their emails go out once this is saved.
-        now = datetime.now(timezone.utc)
-        save_score(conn, report_id, score_report(report.condition, report.flags, now, now))
-        dispatch(conn, report_id, settings, now)
-    except Exception:
-        # The database save failed, so don't leave an orphan photo behind.
-        (settings.upload_dir / photo_name).unlink(missing_ok=True)
-        raise
+    # Score how urgent it is (the reasons are saved with the score),
+    # then alert nearby shelters. Their emails go out once this is saved.
+    now = datetime.now(timezone.utc)
+    save_score(conn, report_id, score_report(report.condition, report.flags, now, now))
+    dispatch(conn, report_id, settings, now)
 
     # Redirect so that refreshing the page doesn't send the report twice.
     return RedirectResponse(f"/status/{token}?new=1", status_code=303)

@@ -4,7 +4,7 @@ import json
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import Connection, text
 
 from app.auth import CurrentUser, require_shelter_user, verify_csrf
@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 from app.db import get_conn
 from app import responses
 from app.incoming import accepted_reports, incoming_reports, visible_report
+from app.photos import load_photo
 from app.schemas import ANIMAL_TYPES, ORG_TYPES
 from app.templating import templates
 
@@ -108,11 +109,11 @@ def report_photo(
     report = visible_report(conn, user.shelter_id, report_id)
     if report is None:
         raise HTTPException(404, "Photo not found.")
-    path = settings.upload_dir / report.photo_path
-    if not path.is_file():
+    jpeg = load_photo(conn, report.photo_path, settings.upload_dir)
+    if jpeg is None:
         raise HTTPException(404, "Photo not found.")
     # "private": browsers may cache it, shared caches (proxies) must not.
-    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 def change_capacity(conn: Connection, user: CurrentUser, set_sql: str, params: dict):

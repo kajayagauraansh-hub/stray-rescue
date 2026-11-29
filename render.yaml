@@ -1,0 +1,35 @@
+# Render "Blueprint": how Render builds and runs the app (render.com).
+# In Render: New -> Blueprint -> pick this GitHub repo. Settings marked
+# "sync: false" are asked for once, in Render's dashboard; they never go in git.
+services:
+  - type: web
+    name: stray-rescue
+    runtime: python
+    plan: free
+    region: singapore              # closest Render region to the Mumbai database
+    buildCommand: pip install -r requirements.txt
+    # --proxy-headers: Render sits in front of the app, so trust it for the visitor's
+    # real IP (rate limits) and for https links.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.6"
+      - key: DATABASE_URL          # the same stray_app connection string as in your .env
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true        # Render makes a long random one
+      - key: ACCESS_KEY            # the secret part of the invite link
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: PUBLIC_BASE_URL       # e.g. https://stray-rescue.onrender.com (for links in emails)
+        sync: false
+      - key: SMTP_HOST             # optional, see README "Email alerts"; leave empty to only log
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

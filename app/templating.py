@@ -3,7 +3,7 @@
 from fastapi.templating import Jinja2Templates
 
 from app.auth import csrf_token
-from app.config import PROJECT_ROOT
+from app.config import PROJECT_ROOT, get_settings
 
 templates = Jinja2Templates(directory=PROJECT_ROOT / "app" / "templates")
 
@@ -22,3 +22,6 @@ def static_version() -> int:
 
 
 templates.env.globals["static_version"] = static_version
+
+# Pages show a "private demo" banner while the site is invite-only (ACCESS_KEY set).
+templates.env.globals["demo_mode"] = lambda: bool(get_settings().access_key)

@@ -19,7 +19,7 @@ FastAPI app  (app/main.py)
   │
   ▼
 Postgres + PostGIS on Supabase (Mumbai), connected as the limited role `stray_app`
-Photos on local disk (uploads/), served only through permission-checked routes
+Photos in the `photos` table (older ones in uploads/), served only through permission-checked routes
 ```
 
 ## Key decisions
@@ -40,7 +40,7 @@ Photos on local disk (uploads/), served only through permission-checked routes
 
 ## Database schema
 
-Migrations: `001_reports` → `002_shelters` → `003_app_role` → `004_triage_scores` → `005_notifications` → `006_phone_codes`.
+Migrations: `001_reports` → `002_shelters` → `003_app_role` → `004_triage_scores` → `005_notifications` → `006_phone_codes` → `007_photos`.
 Row-level security is on for every table. Only `stray_app` has policies, so Supabase's public API sees nothing.
 
 ```
@@ -72,11 +72,12 @@ capacity_updates   id · shelter_id → shelters · old_value · new_value · ch
 events             id · report_id · shelter_id · actor_type · actor_id · event_type · data jsonb · created_at
 rate_limit_hits    key (hashed IP / phone) · window_start · count
 phone_codes        id · phone_hash · code_hash · created_at · expires_at · attempts · verified_at
+photos             name (= reports.photo_path) · data bytea (cleaned JPEG) · created_at
 ```
 
 **What `stray_app` may do:** select / insert / update on `reports`, `shelters`, `staff_users`,
 `notifications`, `phone_codes` and `rate_limit_hits` (plus delete on `rate_limit_hits`); **select and insert
-only** on `events`, `triage_scores` and `capacity_updates`.
+only** on `events`, `triage_scores`, `capacity_updates` and `photos`.
 
 ## Report lifecycle
 

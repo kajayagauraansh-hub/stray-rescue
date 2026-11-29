@@ -1,10 +1,11 @@
-"""Checking and cleaning uploaded photos."""
+"""Checking, cleaning, saving and loading report photos."""
 
 import uuid
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageOps
+from sqlalchemy import Connection, text
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024   # 10 MB; the browser normally shrinks photos first
 MAX_SIDE_PX = 1600                    # longest side after resizing
@@ -47,9 +48,22 @@ def clean_photo(data: bytes) -> bytes:
     return out.getvalue()
 
 
-def save_photo(jpeg: bytes, upload_dir: Path) -> str:
-    """Save under a random name and return that name (not the full path)."""
-    upload_dir.mkdir(parents=True, exist_ok=True)
+def save_photo(conn: Connection, jpeg: bytes) -> str:
+    """Save in the photos table under a random name, and return that name.
+
+    It's saved in the same transaction as the report, so a failed report leaves no photo.
+    """
     name = f"{uuid.uuid4().hex}.jpg"
-    (upload_dir / name).write_bytes(jpeg)
+    conn.execute(text("insert into photos (name, data) values (:name, :data)"), {"name": name, "data": jpeg})
     return name
+
+
+def load_photo(conn: Connection, name: str | None, upload_dir: Path) -> bytes | None:
+    """A saved photo's bytes, or None. Photos from before migration 007 are files on disk."""
+    if not name:
+        return None
+    data = conn.execute(text("select data from photos where name = :name"), {"name": name}).scalar_one_or_none()
+    if data is not None:
+        return bytes(data)
+    path = upload_dir / name
+    return path.read_bytes() if path.is_file() else None
