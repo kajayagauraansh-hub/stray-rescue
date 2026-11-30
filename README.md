@@ -49,6 +49,14 @@ whether they have room.
 Out of scope for this version: adoption, donations, ads, payments, public user accounts and
 machine learning.
 
+## Screenshots
+
+Taken on a phone, with demo data.
+
+| Report form | Quick questions | Shelter dashboard | Reporter's status |
+|---|---|---|---|
+| ![Report form: legal notice and photo](docs/screenshots/form-photo.png) | ![Animal type, condition and quick questions](docs/screenshots/form-animal.png) | ![Shelter dashboard: a critical report with its reasons](docs/screenshots/dashboard.png) | ![Status page: a shelter has accepted](docs/screenshots/status.png) |
+
 ## How it works
 
 ```
